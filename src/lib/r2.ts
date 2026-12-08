@@ -1,0 +1,105 @@
+import crypto from "node:crypto";
+import { PutObjectCommand, HeadObjectCommand, DeleteObjectCommand, S3Client } from "@aws-sdk/client-s3";
+import { getSignedUrl } from "@aws-sdk/s3-request-presigner";
+
+const UPLOAD_URL_TTL_SECONDS = 300; // 5 minutes
+
+export const ALLOWED_MEDIA_TYPES = new Set([
+  "image/jpeg",
+  "image/png",
+  "image/webp",
+  "video/mp4",
+  "video/quicktime",
+]);
+
+const EXTENSIONS: Record<string, string> = {
+  "image/jpeg": ".jpg",
+  "image/png": ".png",
+  "image/webp": ".webp",
+  "video/mp4": ".mp4",
+  "video/quicktime": ".mov",
+};
+
+export const MAX_IMAGE_BYTES = 10 * 1024 * 1024; // 10 MB
+export const MAX_VIDEO_BYTES = 100 * 1024 * 1024; // 100 MB (compressed client-side to ~1.4 Mbps)
+
+export function mediaKindFor(contentType: string): "image" | "video" | null {
+  if (!ALLOWED_MEDIA_TYPES.has(contentType)) return null;
+  return contentType.startsWith("video/") ? "video" : "image";
+}
+
+export function maxBytesForKind(kind: "image" | "video"): number {
+  return kind === "video" ? MAX_VIDEO_BYTES : MAX_IMAGE_BYTES;
+}
+
+export function buildObjectKey(folder: "scunts" | "gallery", contentType: string): string {
+  const ext = EXTENSIONS[contentType] ?? "";
+  return `${folder}/${crypto.randomUUID()}${ext}`;
+}
+
+export function publicMediaUrl(key: string): string {
+  const base = (process.env.NEXT_PUBLIC_R2_PUBLIC_URL ?? "").replace(/\/+$/, "");
+  return `${base}/${key}`;
+}
+
+function getR2Client(): { client: S3Client; bucket: string } {
+  const accountId = process.env.R2_ACCOUNT_ID;
+  const accessKeyId = process.env.R2_ACCESS_KEY_ID;
+  const secretAccessKey = process.env.R2_SECRET_ACCESS_KEY;
+  const bucket = process.env.R2_BUCKET_NAME;
+
+  if (!accountId || !accessKeyId || !secretAccessKey || !bucket) {
+    throw new Error(
+      "R2_ACCOUNT_ID, R2_ACCESS_KEY_ID, R2_SECRET_ACCESS_KEY, and R2_BUCKET_NAME must all be set.",
+    );
+  }
+
+  const client = new S3Client({
+    region: "auto",
+    endpoint: `https://${accountId}.r2.cloudflarestorage.com`,
+    credentials: { accessKeyId, secretAccessKey },
+    // Prevent AWS SDK v3 from signing a CRC32 checksum header that browser PUTs won't send.
+    requestChecksumCalculation: "WHEN_REQUIRED",
+  });
+
+  return { client, bucket };
+}
+
+export async function createPresignedUpload(
+  folder: "scunts" | "gallery",
+  contentType: string,
+): Promise<{ uploadUrl: string; key: string; publicUrl: string }> {
+  const { client, bucket } = getR2Client();
+  const key = buildObjectKey(folder, contentType);
+  const command = new PutObjectCommand({
+    Bucket: bucket,
+    Key: key,
+    ContentType: contentType,
+  });
+  const uploadUrl = await getSignedUrl(client, command, {
+    expiresIn: UPLOAD_URL_TTL_SECONDS,
+  });
+  return { uploadUrl, key, publicUrl: publicMediaUrl(key) };
+}
+
+export async function headR2Object(
+  key: string,
+): Promise<{ contentType: string; size: number } | null> {
+  try {
+    const { client, bucket } = getR2Client();
+    const res = await client.send(
+      new HeadObjectCommand({ Bucket: bucket, Key: key }),
+    );
+    return {
+      contentType: res.ContentType ?? "",
+      size: res.ContentLength ?? 0,
+    };
+  } catch {
+    return null;
+  }
+}
+
+export async function deleteR2Object(key: string): Promise<void> {
+  const { client, bucket } = getR2Client();
+  await client.send(new DeleteObjectCommand({ Bucket: bucket, Key: key }));
+}
