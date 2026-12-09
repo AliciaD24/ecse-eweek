@@ -16,3 +16,6 @@ next-env.d.ts
 # Debug / OS
 npm-debug.log*
 .DS_Store
+
+# TypeScript
+*.tsbuildinfo

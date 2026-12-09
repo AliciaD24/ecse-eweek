@@ -1,5 +1,11 @@
 import crypto from "node:crypto";
-import { PutObjectCommand, HeadObjectCommand, DeleteObjectCommand, S3Client } from "@aws-sdk/client-s3";
+import {
+  PutObjectCommand,
+  HeadObjectCommand,
+  DeleteObjectCommand,
+  GetObjectCommand,
+  S3Client,
+} from "@aws-sdk/client-s3";
 import { getSignedUrl } from "@aws-sdk/s3-request-presigner";
 
 const UPLOAD_URL_TTL_SECONDS = 300; // 5 minutes
@@ -102,4 +108,36 @@ export async function headR2Object(
 export async function deleteR2Object(key: string): Promise<void> {
   const { client, bucket } = getR2Client();
   await client.send(new DeleteObjectCommand({ Bucket: bucket, Key: key }));
+}
+
+/** True when `key` looks like an object key this app issued under `folder`. */
+export function isOwnedObjectKey(folder: "scunts" | "gallery", key: unknown): key is string {
+  return (
+    typeof key === "string" &&
+    new RegExp(
+      `^${folder}/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\\.(jpg|png|webp|mp4|mov)$`,
+    ).test(key)
+  );
+}
+
+/**
+ * Presigned GET that forces a download with a friendly filename. File bytes
+ * stream straight from R2 to the browser, never through Next.js.
+ */
+export async function createPresignedDownload(
+  key: string,
+  fileName: string,
+  expiresIn = 300,
+): Promise<string> {
+  const { client, bucket } = getR2Client();
+  const safeName = fileName.replace(/[^A-Za-z0-9._-]/g, "_");
+  return getSignedUrl(
+    client,
+    new GetObjectCommand({
+      Bucket: bucket,
+      Key: key,
+      ResponseContentDisposition: `attachment; filename="${safeName}"`,
+    }),
+    { expiresIn },
+  );
 }

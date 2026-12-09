@@ -193,21 +193,46 @@ alter table score_entries enable row level security;
 alter table app_settings enable row level security;
 
 -- Public read policies (anon + authenticated)
+drop policy if exists "Public read event_categories" on event_categories;
 create policy "Public read event_categories" on event_categories for select using (true);
+drop policy if exists "Public read events" on events;
 create policy "Public read events" on events for select using (true);
+drop policy if exists "Public read captains" on captains;
 create policy "Public read captains" on captains for select using (true);
+drop policy if exists "Public read event_captains" on event_captains;
 create policy "Public read event_captains" on event_captains for select using (true);
+drop policy if exists "Public read ongoing_deliverables" on ongoing_deliverables;
 create policy "Public read ongoing_deliverables" on ongoing_deliverables for select using (true);
+drop policy if exists "Public read scunt_sections" on scunt_sections;
 create policy "Public read scunt_sections" on scunt_sections for select using (true);
+drop policy if exists "Public read scunt_tasks" on scunt_tasks;
 create policy "Public read scunt_tasks" on scunt_tasks for select using (true);
+drop policy if exists "Public read scunt_submissions" on scunt_submissions;
 create policy "Public read scunt_submissions" on scunt_submissions for select using (true);
+drop policy if exists "Public read gallery_photos" on gallery_photos;
 create policy "Public read gallery_photos" on gallery_photos for select using (true);
+drop policy if exists "Public read score_entries" on score_entries;
 create policy "Public read score_entries" on score_entries for select using (true);
+drop policy if exists "Public read app_settings" on app_settings;
 create policy "Public read app_settings" on app_settings for select using (true);
 
 -- Explicitly NO anon/authenticated policies on event_signups:
 -- Direct client queries against event_signups are blocked so participant
 -- Messenger handles stay private to the PIN-gated /captains workspace.
+-- Belt-and-braces: also revoke table privileges from the public roles.
+revoke all on table event_signups from anon, authenticated;
+
+-- Captain-only columns are hidden from the public API by replacing the
+-- table-level SELECT grant with an explicit column list.
+revoke select on table events from anon, authenticated;
+grant select (id, title, short_description, long_description, access_info,
+  location, starts_at, ends_at, categories, created_at)
+  on table events to anon, authenticated;
+
+revoke select on table scunt_submissions from anon, authenticated;
+grant select (id, task_id, submitter_name, caption, media, external_url,
+  status, points_awarded, is_peak, created_at)
+  on table scunt_submissions to anon, authenticated;
 
 -- -----------------------------------------------------------------------------
 -- 9. Default Seed Data (Idempotent)
@@ -236,3 +261,13 @@ select * from (values
   ('Scunts Master Checklist', 'Ongoing photo & video challenges across campus', 'in_progress', 'Submit via /scunts', 2)
 ) as v(title, description, status, owner_note, sort_order)
 where not exists (select 1 from ongoing_deliverables);
+
+insert into scunt_tasks (section_key, text, note, points, sort_order)
+select * from (values
+  ('general', 'Team photo with the ECSE banner in front of the Roddick Gates', '', 50, 0),
+  ('general', 'Recreate a famous album cover with at least 4 ECSE students', '', 75, 1),
+  ('coords', 'Get an E-Week coord to sign a resistor', 'Photo must show the coord + resistor', 60, 0),
+  ('night', 'Film a 10-second hype chant at the night event', 'Video only', 80, 0),
+  ('campus', 'Find the oldest oscilloscope in Trottier', 'Bonus if it still works', 100, 0)
+) as v(section_key, text, note, points, sort_order)
+where not exists (select 1 from scunt_tasks);
