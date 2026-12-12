@@ -4,8 +4,8 @@ import { checkRateLimit, getClientIp, isHoneypotTripped } from "@/lib/rate-limit
 import { createAdminSupabaseClient } from "@/lib/supabase/server";
 
 /**
- * Zero-account RSVP. Stores the Messenger handle privately (service role only)
- * and returns just the public RSVP count.
+ * Zero-account, name-only RSVP. Names are readable only via the service role
+ * (captains); the response returns just the public RSVP count.
  */
 export async function POST(
   req: NextRequest,
@@ -21,10 +21,8 @@ export async function POST(
     return jsonError("Too many sign-ups from this device. Try again later.", 429);
   }
 
-  const name = str(body.participant_name, 80);
-  const handle = str(body.messenger_handle, 180);
-  if (!name) return jsonError("Full name is required.");
-  if (!handle) return jsonError("Messenger profile link or handle is required.");
+  const name = str(body.participant_name, 80).replace(/\s+/g, " ");
+  if (!name) return jsonError("Your name is required.");
 
   const sb = createAdminSupabaseClient();
   const { data: event } = await sb
@@ -35,27 +33,20 @@ export async function POST(
   if (!event) return jsonError("Event not found.", 404);
   if (Date.parse(event.ends_at) < Date.now()) return jsonError("This event has already ended.");
 
-  // One RSVP per Messenger handle per event: re-submitting just updates the name.
+  // One RSVP per name per event (case-insensitive): re-submitting is a no-op.
   const { data: existing } = await sb
     .from("event_signups")
     .select("id")
     .eq("event_id", id)
-    .ilike("messenger_handle", handle.replace(/[%_\\]/g, (c) => `\\${c}`))
+    .ilike("participant_name", name.replace(/[%_\\]/g, (c) => `\\${c}`))
     .limit(1)
     .maybeSingle();
 
-  let alreadySignedUp = false;
-  if (existing) {
-    alreadySignedUp = true;
+  const alreadySignedUp = Boolean(existing);
+  if (!existing) {
     const { error } = await sb
       .from("event_signups")
-      .update({ participant_name: name })
-      .eq("id", existing.id);
-    if (error) return jsonError(error.message, 500);
-  } else {
-    const { error } = await sb
-      .from("event_signups")
-      .insert({ event_id: id, participant_name: name, messenger_handle: handle });
+      .insert({ event_id: id, participant_name: name });
     if (error) return jsonError(error.message, 500);
   }
 

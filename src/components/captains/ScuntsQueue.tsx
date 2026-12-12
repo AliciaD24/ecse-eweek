@@ -2,15 +2,11 @@
 
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { captainApi } from "@/components/captains/api";
+import { SUBMISSION_STATUS_STYLE } from "@/lib/status-style";
 import { formatDateTime } from "@/lib/time";
-import { SUBMISSION_STATUSES, type ScuntPrompt, type ScuntSubmission, type SubmissionStatus } from "@/lib/types";
+import { SUBMISSION_STATUSES, type ScuntPrompt, type ScuntSubmission } from "@/lib/types";
 
-const STATUS_STYLE: Record<SubmissionStatus, string> = {
-  pending: "text-info border-info/40",
-  approved: "text-good border-good/40",
-  sent_to_coords: "text-accent border-accent/40",
-  rejected: "text-bad border-bad/40",
-};
+const STATUS_STYLE = SUBMISSION_STATUS_STYLE;
 
 export function ScuntsQueue({ prompts }: { prompts: ScuntPrompt[] }) {
   const [status, setStatus] = useState<string>("pending");

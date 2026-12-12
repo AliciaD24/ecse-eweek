@@ -11,7 +11,7 @@ export async function GET(req: NextRequest) {
   const sb = createAdminSupabaseClient();
   const { data, error } = await sb
     .from("event_signups")
-    .select("id,event_id,participant_name,messenger_handle,note,created_at")
+    .select("id,event_id,participant_name,note,created_at")
     .eq("event_id", eventId)
     .order("created_at", { ascending: true });
   if (error) return jsonError(error.message, 500);

@@ -4,14 +4,12 @@ import { useCallback, useSyncExternalStore } from "react";
 
 export type ParticipantProfile = {
   participant_name: string;
-  messenger_handle: string;
   team_access_code: string;
 };
 
 const KEY = "ecse_eweek_participant_v1";
 const EMPTY: ParticipantProfile = {
   participant_name: "",
-  messenger_handle: "",
   team_access_code: "",
 };
 
@@ -32,7 +30,6 @@ function read(): ParticipantProfile {
     const parsed = raw ? (JSON.parse(raw) as Partial<ParticipantProfile>) : {};
     cachedValue = {
       participant_name: String(parsed.participant_name ?? ""),
-      messenger_handle: String(parsed.messenger_handle ?? ""),
       team_access_code: String(parsed.team_access_code ?? ""),
     };
   } catch {

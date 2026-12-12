@@ -6,6 +6,7 @@ import { ProofMedia } from "@/components/ProofMedia";
 import { DeadlineBar } from "@/components/scunts/DeadlineBar";
 import { MissionList } from "@/components/scunts/MissionList";
 import { SubmitScuntForm } from "@/components/scunts/SubmitScuntForm";
+import { SUBMISSION_STATUS_STYLE } from "@/lib/status-style";
 import { formatDateTime } from "@/lib/time";
 import { useNow } from "@/lib/use-now";
 import type { ScuntPrompt, ScuntSubmission } from "@/lib/types";
@@ -125,7 +126,7 @@ export function ScuntsView({
                           </div>
                           <div className="flex gap-1">
                             {s.is_peak && <span className="chip border-accent/50 text-accent">★ Peak</span>}
-                            <span className="chip text-muted">{STATUS_LABEL[s.status] ?? s.status}</span>
+                            <span className={`chip ${SUBMISSION_STATUS_STYLE[s.status] ?? "text-muted"}`}>{STATUS_LABEL[s.status] ?? s.status}</span>
                           </div>
                         </div>
                         {p && <p className="line-clamp-2 text-xs text-muted">{p.text}</p>}

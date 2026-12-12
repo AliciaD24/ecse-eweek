@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { jsonError, readJson } from "@/lib/http";
+import { MAX_IMAGE_MB, MAX_VIDEO_MB } from "@/lib/media-limits";
 import { createPresignedUpload, maxBytesForKind, mediaKindFor } from "@/lib/r2";
 import {
   checkRateLimit,
@@ -46,8 +47,8 @@ export async function handleUploadUrl(req: NextRequest, folder: "scunts" | "gall
   if (size <= 0 || size > maxBytesForKind(kind)) {
     return jsonError(
       kind === "video"
-        ? "Video is too large (100 MB max). Paste a Google Drive/YouTube link instead."
-        : "Photo is too large (10 MB max).",
+        ? `Video is too large (${MAX_VIDEO_MB} MB max). Paste a Google Drive/YouTube link instead.`
+        : `Photo is too large (${MAX_IMAGE_MB} MB max).`,
     );
   }
 

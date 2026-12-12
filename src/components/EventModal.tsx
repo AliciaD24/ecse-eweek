@@ -2,6 +2,7 @@
 
 import { CaptainList } from "@/components/CaptainList";
 import { EventSignupPanel } from "@/components/EventSignupPanel";
+import { EventTags } from "@/components/EventTags";
 import { Modal } from "@/components/Modal";
 import { formatDayHeading, formatTimeRange } from "@/lib/time";
 import type { EventCategory, EventWithCaptains } from "@/lib/types";
@@ -53,7 +54,13 @@ export function EventModal({
             </div>
             {event.location && <div className="text-muted">📍 {event.location}</div>}
             <CategoryChips names={event.categories} categories={categories} />
+            <EventTags setting={event.setting} alcohol={event.alcohol} />
           </div>
+          {event.alcohol === "drinking" && (
+            <div className="rounded-lg border border-rust/50 bg-rust/10 px-3 py-2 text-sm font-semibold text-rust-soft">
+              🍺 Alcohol will be present at this event.
+            </div>
+          )}
           {event.short_description && <p className="font-medium">{event.short_description}</p>}
           {event.long_description && (
             <p className="whitespace-pre-line text-sm text-muted">{event.long_description}</p>
@@ -61,7 +68,7 @@ export function EventModal({
           {event.access_info && (
             <div className="rounded-lg border border-line p-3 text-sm">
               <div className="mb-1 text-xs font-bold uppercase tracking-wide text-muted">
-                Access / what to bring
+                Accessibility & what to bring
               </div>
               <p className="whitespace-pre-line">{event.access_info}</p>
             </div>

@@ -7,6 +7,7 @@ import {
   S3Client,
 } from "@aws-sdk/client-s3";
 import { getSignedUrl } from "@aws-sdk/s3-request-presigner";
+import { MAX_IMAGE_BYTES, MAX_VIDEO_BYTES } from "@/lib/media-limits";
 
 const UPLOAD_URL_TTL_SECONDS = 300; // 5 minutes
 
@@ -26,8 +27,7 @@ const EXTENSIONS: Record<string, string> = {
   "video/quicktime": ".mov",
 };
 
-export const MAX_IMAGE_BYTES = 10 * 1024 * 1024; // 10 MB
-export const MAX_VIDEO_BYTES = 100 * 1024 * 1024; // 100 MB (compressed client-side to ~1.4 Mbps)
+export { MAX_IMAGE_BYTES, MAX_VIDEO_BYTES };
 
 export function mediaKindFor(contentType: string): "image" | "video" | null {
   if (!ALLOWED_MEDIA_TYPES.has(contentType)) return null;

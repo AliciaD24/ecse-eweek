@@ -1,18 +1,27 @@
 @import "tailwindcss";
 
 @theme {
-  --color-ink: #0b0f1a;
-  --color-panel: #141a2a;
-  --color-panel-2: #1c2438;
-  --color-line: #2a3450;
-  --color-muted: #94a0bd;
-  --color-text: #eef1f8;
-  --color-accent: #ffd23f;
-  --color-accent-ink: #1a1400;
-  --color-good: #6ee787;
-  --color-warn: #ff9f43;
-  --color-bad: #ff6b6b;
-  --color-info: #4cc9f0;
+  /* ECSE green identity: deep forest surfaces, green primary */
+  --color-ink: #07110c;
+  --color-panel: #0e1a14;
+  --color-panel-2: #15251d;
+  --color-line: #2a3833; /* slate-steel border with a green cast */
+  --color-muted: #9bb0a5;
+  --color-text: #ecf5ef;
+  --color-accent: #22c55e; /* ECSE Green */
+  --color-accent-strong: #16a34a;
+  --color-accent-ink: #03140a;
+  --color-forest: #0b2a1a;
+  /* WALL-E 2027 touches: brushed-metal rust/amber + steel */
+  --color-rust: #d97706;
+  --color-rust-soft: #f59e0b;
+  --color-steel: #64748b;
+  --color-sprout: #84cc16;
+  /* Status */
+  --color-good: #4ade80;
+  --color-warn: #fbbf24; /* amber: pending */
+  --color-bad: #f87171;
+  --color-info: #60a5fa; /* blue: sent to coords */
   --font-sans: ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
   --font-mono: ui-monospace, "SF Mono", Menlo, monospace;
 }
@@ -23,7 +32,11 @@
     -webkit-tap-highlight-color: transparent;
   }
   body {
-    background: var(--color-ink);
+    background:
+      radial-gradient(1200px 500px at 10% -10%, color-mix(in srgb, var(--color-accent) 9%, transparent), transparent 60%),
+      radial-gradient(900px 400px at 110% 0%, color-mix(in srgb, var(--color-rust) 7%, transparent), transparent 60%),
+      var(--color-ink);
+    background-attachment: fixed;
     color: var(--color-text);
     font-family: var(--font-sans);
     min-height: 100dvh;
@@ -92,9 +105,31 @@
     opacity: 0.5;
   }
   .btn-primary {
-    background: var(--color-accent);
+    background: linear-gradient(180deg, var(--color-accent), var(--color-accent-strong));
     color: var(--color-accent-ink);
     border-color: transparent;
+  }
+  /* Brushed-metal secondary (WALL-E accent) */
+  .btn-metal {
+    background: linear-gradient(180deg, #2a332f, #1b2320);
+    border-color: color-mix(in srgb, var(--color-rust) 45%, var(--color-steel));
+    color: var(--color-rust-soft);
+  }
+  .rust-edge {
+    border-top: 2px solid color-mix(in srgb, var(--color-rust) 70%, transparent);
+  }
+  .sprout-divider {
+    display: flex;
+    align-items: center;
+    gap: 0.6rem;
+    color: var(--color-sprout);
+  }
+  .sprout-divider::before,
+  .sprout-divider::after {
+    content: "";
+    flex: 1;
+    height: 1px;
+    background: linear-gradient(90deg, transparent, var(--color-steel), transparent);
   }
   .btn-danger {
     background: transparent;

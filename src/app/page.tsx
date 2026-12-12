@@ -3,6 +3,7 @@ import { DeliverablesTracker } from "@/components/DeliverablesTracker";
 import { LiveBanner } from "@/components/LiveBanner";
 import { Notice } from "@/components/Notice";
 import { QuickInfoDrawer } from "@/components/QuickInfoDrawer";
+import { Sprout } from "@/components/Sprout";
 import { getDeliverables, getSchedule, requestNow } from "@/lib/data";
 
 export const dynamic = "force-dynamic";
@@ -21,7 +22,11 @@ export default async function HomePage() {
 
   return (
     <div className="space-y-6">
-      <div>
+      <div className="card rust-edge relative overflow-hidden bg-gradient-to-br from-forest to-panel p-5">
+        <Sprout className="pointer-events-none absolute -bottom-2 right-2 h-24 w-24 opacity-25 sm:h-32 sm:w-32" />
+        <div className="mb-2 inline-flex items-center gap-1.5 rounded-full border border-rust/50 px-2.5 py-0.5 text-[11px] font-bold uppercase tracking-widest text-rust-soft">
+          <Sprout className="h-3.5 w-3.5" /> E-Week 2027
+        </div>
         <h1 className="text-3xl font-black tracking-tight sm:text-4xl">
           ECSE <span className="text-accent">E-Week</span>
         </h1>
@@ -49,6 +54,10 @@ export default async function HomePage() {
         ))}
         <QuickInfoDrawer />
       </section>
+
+      <div className="sprout-divider" aria-hidden>
+        <Sprout className="h-4 w-4" />
+      </div>
 
       <DeliverablesTracker deliverables={deliverables.data} now={now} />
     </div>

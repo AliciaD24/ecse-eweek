@@ -2,7 +2,6 @@
 
 import { useEffect, useState } from "react";
 import { captainApi, csvEscape, downloadText } from "@/components/captains/api";
-import { messengerUrl } from "@/lib/messenger";
 import { formatDateTime } from "@/lib/time";
 import type { EventRow, EventSignup } from "@/lib/types";
 
@@ -45,18 +44,16 @@ export function Rosters({ events, counts }: { events: EventRow[]; counts: Record
   }, [eventId]);
 
   async function copyList() {
-    const text = signups
-      .map((s) => `${s.participant_name} — ${messengerUrl(s.messenger_handle)}`)
-      .join("\n");
+    const text = signups.map((s) => s.participant_name).join("\n");
     await navigator.clipboard.writeText(text);
     setCopied(true);
     setTimeout(() => setCopied(false), 2000);
   }
 
   function exportCsv() {
-    const header = ["participant_name", "messenger_handle", "messenger_link", "signed_up_at"];
+    const header = ["participant_name", "note", "signed_up_at"];
     const rows = signups.map((s) =>
-      [s.participant_name, s.messenger_handle, messengerUrl(s.messenger_handle), s.created_at]
+      [s.participant_name, s.note, s.created_at]
         .map(csvEscape)
         .join(","),
     );
@@ -91,7 +88,7 @@ export function Rosters({ events, counts }: { events: EventRow[]; counts: Record
 
       <div className="flex flex-wrap gap-2">
         <button type="button" className="btn btn-primary text-xs" onClick={copyList} disabled={!signups.length}>
-          {copied ? "Copied!" : "Copy Messenger List"}
+          {copied ? "Copied!" : "Copy Names"}
         </button>
         <button type="button" className="btn text-xs" onClick={exportCsv} disabled={!signups.length}>
           Export CSV
@@ -111,7 +108,6 @@ export function Rosters({ events, counts }: { events: EventRow[]; counts: Record
               <tr>
                 <th className="p-2">#</th>
                 <th className="p-2">Name</th>
-                <th className="p-2">Messenger</th>
                 <th className="p-2">Signed up</th>
                 <th className="p-2" />
               </tr>
@@ -120,11 +116,9 @@ export function Rosters({ events, counts }: { events: EventRow[]; counts: Record
               {signups.map((s, i) => (
                 <tr key={s.id} className="border-t border-line">
                   <td className="p-2 text-muted">{i + 1}</td>
-                  <td className="p-2 font-medium">{s.participant_name}</td>
-                  <td className="p-2">
-                    <a className="link" href={messengerUrl(s.messenger_handle)} target="_blank" rel="noopener noreferrer">
-                      {s.messenger_handle}
-                    </a>
+                  <td className="p-2 font-medium">
+                    {s.participant_name}
+                    {s.note && <div className="text-xs font-normal text-muted">{s.note}</div>}
                   </td>
                   <td className="p-2 text-muted">{formatDateTime(s.created_at)}</td>
                   <td className="p-2 text-right">

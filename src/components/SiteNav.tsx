@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
+import { Sprout } from "@/components/Sprout";
 
 const LINKS = [
   { href: "/", label: "Home", icon: "⌂" },
@@ -19,10 +20,12 @@ export function SiteNav() {
   return (
     <>
       <header className="sticky top-0 z-30 border-b border-line bg-ink/90 backdrop-blur">
+        <div className="h-0.5 bg-gradient-to-r from-accent-strong via-accent to-rust/70" aria-hidden />
         <div className="mx-auto flex max-w-5xl items-center justify-between px-4 py-3">
           <Link href="/" className="flex items-center gap-2 font-black tracking-tight">
             <span className="rounded-md bg-accent px-1.5 py-0.5 text-sm text-accent-ink">ECSE</span>
             <span>E-Week</span>
+            <Sprout className="h-5 w-5" />
           </Link>
           <nav className="hidden gap-1 sm:flex">
             {LINKS.map((l) => (
