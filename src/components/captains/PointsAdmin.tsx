@@ -1,8 +1,8 @@
 "use client";
 
-import { useState } from "react";
+import { useMemo, useRef, useState } from "react";
 import { captainApi } from "@/components/captains/api";
-import { formatDateTime, isoToTorontoLocalInput, torontoLocalInputToIso } from "@/lib/time";
+import { formatDateTime, formatTime, isoToTorontoLocalInput, TORONTO_TZ, torontoLocalInputToIso } from "@/lib/time";
 import type { EventRow, ScoreEntry } from "@/lib/types";
 
 type Draft = {
@@ -13,6 +13,14 @@ type Draft = {
   note: string;
   awarded_at: string;
 };
+
+/** Ad-hoc sources not tied to a scheduled event. */
+const MANUAL_SOURCES = ["Scunts", "Mini Minions", "Damn Things", "Coord bonus points"];
+
+const dayLabel = (iso: string) =>
+  new Intl.DateTimeFormat("en-CA", { timeZone: TORONTO_TZ, weekday: "short", month: "short", day: "numeric" }).format(
+    new Date(iso),
+  );
 
 const blank = (): Draft => ({
   id: null,
@@ -33,9 +41,39 @@ export function PointsAdmin({
   onChange: () => void;
 }) {
   const [draft, setDraft] = useState<Draft>(blank);
+  const [mode, setMode] = useState<"event" | "manual">("manual");
   const [busy, setBusy] = useState(false);
+  const [eventQuery, setEventQuery] = useState("");
+  const formRef = useRef<HTMLFormElement>(null);
+  const pointsRef = useRef<HTMLInputElement>(null);
+
   const total = scores.reduce((s, e) => s + e.points, 0);
   const eventTitle = new Map(events.map((e) => [e.id, e.title]));
+  const pointsByEvent = useMemo(() => {
+    const m = new Map<string, number>();
+    for (const s of scores) if (s.event_id) m.set(s.event_id, (m.get(s.event_id) ?? 0) + s.points);
+    return m;
+  }, [scores]);
+  const shownEvents = events.filter((e) =>
+    e.title.toLowerCase().includes(eventQuery.trim().toLowerCase()),
+  );
+
+  function focusForm() {
+    formRef.current?.scrollIntoView({ behavior: "smooth", block: "nearest" });
+    setTimeout(() => pointsRef.current?.select(), 50);
+  }
+
+  function scoreEvent(e: EventRow) {
+    setMode("event");
+    setDraft({ ...blank(), event_id: e.id, source_label: e.title });
+    focusForm();
+  }
+
+  function manual(source = "") {
+    setMode("manual");
+    setDraft({ ...blank(), source_label: source });
+    focusForm();
+  }
 
   async function save(e: React.FormEvent) {
     e.preventDefault();
@@ -49,6 +87,7 @@ export function PointsAdmin({
       if (draft.id) await captainApi("PATCH", `/api/captains/scores/${draft.id}`, body);
       else await captainApi("POST", "/api/captains/scores", body);
       setDraft(blank());
+      setMode("manual");
       onChange();
     } catch (err) {
       alert(err instanceof Error ? err.message : "Save failed.");
@@ -68,12 +107,84 @@ export function PointsAdmin({
   }
 
   return (
-    <div className="grid gap-6 lg:grid-cols-[340px_1fr]">
-      <form onSubmit={save} className="card h-fit space-y-3 p-4">
-        <h2 className="font-bold">{draft.id ? "Edit entry" : "Add points"}</h2>
+    <div className="grid gap-6 xl:grid-cols-[minmax(0,1fr)_340px_minmax(0,1fr)] lg:grid-cols-[minmax(0,1fr)_340px]">
+      {/* Clickable event list */}
+      <section className="space-y-2">
+        <div className="flex items-center justify-between gap-2">
+          <h2 className="font-bold">Events: click to score</h2>
+          <button type="button" className="btn btn-metal shrink-0 text-xs" onClick={() => manual()}>
+            + Manual / Bonus Points
+          </button>
+        </div>
+        <input
+          type="search"
+          placeholder="Filter events…"
+          value={eventQuery}
+          onChange={(e) => setEventQuery(e.target.value)}
+        />
+        <ul className="max-h-[60vh] divide-y divide-line overflow-y-auto rounded-2xl border border-line bg-panel text-sm">
+          {shownEvents.map((e) => {
+            const awarded = pointsByEvent.get(e.id);
+            const selected = mode === "event" && draft.event_id === e.id && !draft.id;
+            return (
+              <li key={e.id}>
+                <button
+                  type="button"
+                  onClick={() => scoreEvent(e)}
+                  className={`flex w-full items-center gap-3 p-2.5 text-left hover:bg-panel-2 ${selected ? "bg-accent/10" : ""}`}
+                >
+                  <span className="w-24 shrink-0 text-xs text-muted">
+                    {dayLabel(e.starts_at)}
+                    <br />
+                    {formatTime(e.starts_at)}
+                  </span>
+                  <span className="min-w-0 flex-1 truncate font-medium">{e.title}</span>
+                  {awarded !== undefined && (
+                    <span className={`chip shrink-0 ${awarded < 0 ? "text-bad" : "text-good"}`}>
+                      {awarded > 0 ? `+${awarded}` : awarded}
+                    </span>
+                  )}
+                  <span className="shrink-0 text-accent" aria-hidden>
+                    +
+                  </span>
+                </button>
+              </li>
+            );
+          })}
+          {!shownEvents.length && <li className="p-3 text-muted">No events.</li>}
+        </ul>
+      </section>
+
+      {/* Award form */}
+      <form ref={formRef} onSubmit={save} className="card rust-edge h-fit space-y-3 p-4 lg:sticky lg:top-20">
+        <h2 className="font-bold">
+          {draft.id ? "Edit entry" : mode === "event" && draft.event_id ? "Award event points" : "Manual / bonus points"}
+        </h2>
+        {mode === "event" && draft.event_id && !draft.id ? (
+          <div className="rounded-lg bg-panel-2 p-2 text-sm">
+            <div className="text-xs text-muted">Event</div>
+            <div className="font-semibold">{eventTitle.get(draft.event_id)}</div>
+          </div>
+        ) : (
+          !draft.id && (
+            <div className="flex flex-wrap gap-1.5">
+              {MANUAL_SOURCES.map((src) => (
+                <button
+                  key={src}
+                  type="button"
+                  onClick={() => setDraft((d) => ({ ...d, source_label: src, event_id: "" }))}
+                  className={`chip ${draft.source_label === src ? "border-rust bg-rust/15 text-rust-soft" : "text-muted"}`}
+                >
+                  {src}
+                </button>
+              ))}
+            </div>
+          )
+        )}
         <div>
-          <label>Source</label>
+          <label htmlFor="pts-source">Source</label>
           <input
+            id="pts-source"
             required
             maxLength={120}
             value={draft.source_label}
@@ -81,57 +192,73 @@ export function PointsAdmin({
               const v = e.target.value;
               setDraft((d) => ({ ...d, source_label: v }));
             }}
-            placeholder="e.g. Tug of war — 1st place"
+            placeholder="e.g. Tug of war: 1st place"
           />
         </div>
         <div className="grid grid-cols-2 gap-3">
           <div>
-            <label>Points (negative ok)</label>
-            <input type="number" required value={draft.points} onChange={(e) => setDraft({ ...draft, points: Number(e.target.value) })} />
+            <label htmlFor="pts-points">Points (negative ok)</label>
+            <input
+              id="pts-points"
+              ref={pointsRef}
+              type="number"
+              required
+              value={draft.points}
+              onChange={(e) => setDraft({ ...draft, points: Number(e.target.value) })}
+            />
           </div>
           <div>
-            <label>Awarded at</label>
-            <input type="datetime-local" value={draft.awarded_at} onChange={(e) => setDraft({ ...draft, awarded_at: e.target.value })} />
+            <label htmlFor="pts-at">Awarded at</label>
+            <input
+              id="pts-at"
+              type="datetime-local"
+              value={draft.awarded_at}
+              onChange={(e) => setDraft({ ...draft, awarded_at: e.target.value })}
+            />
           </div>
         </div>
+        {draft.id && (
+          <div>
+            <label htmlFor="pts-event">Event</label>
+            <select
+              id="pts-event"
+              value={draft.event_id}
+              onChange={(e) => setDraft({ ...draft, event_id: e.target.value })}
+            >
+              <option value="">None</option>
+              {events.map((e) => (
+                <option key={e.id} value={e.id}>
+                  {e.title}
+                </option>
+              ))}
+            </select>
+          </div>
+        )}
         <div>
-          <label>Event (optional)</label>
-          <select
-            value={draft.event_id}
-            onChange={(e) => {
-              const id = e.target.value;
-              setDraft((d) => ({
-                ...d,
-                event_id: id,
-                source_label: d.source_label || (eventTitle.get(id) ?? ""),
-              }));
-            }}
-          >
-            <option value="">— None —</option>
-            {events.map((e) => (
-              <option key={e.id} value={e.id}>
-                {e.title}
-              </option>
-            ))}
-          </select>
-        </div>
-        <div>
-          <label>Note</label>
-          <input maxLength={500} value={draft.note} onChange={(e) => setDraft({ ...draft, note: e.target.value })} />
+          <label htmlFor="pts-note">Note</label>
+          <input id="pts-note" maxLength={500} value={draft.note} onChange={(e) => setDraft({ ...draft, note: e.target.value })} />
         </div>
         <div className="flex gap-2">
           <button type="submit" className="btn btn-primary" disabled={busy}>
-            {draft.id ? "Save" : "Add"}
+            {draft.id ? "Save" : "Award points"}
           </button>
-          {draft.id && (
-            <button type="button" className="btn" onClick={() => setDraft(blank())}>
+          {(draft.id || draft.event_id || draft.source_label) && (
+            <button
+              type="button"
+              className="btn"
+              onClick={() => {
+                setDraft(blank());
+                setMode("manual");
+              }}
+            >
               Cancel
             </button>
           )}
         </div>
       </form>
 
-      <section className="space-y-2">
+      {/* Entries */}
+      <section className="space-y-2 lg:col-span-2 xl:col-span-1">
         <h2 className="font-bold">
           Entries · total <span className="text-accent">{total}</span>
         </h2>
@@ -152,7 +279,8 @@ export function PointsAdmin({
               <button
                 type="button"
                 className="text-xs text-accent"
-                onClick={() =>
+                onClick={() => {
+                  setMode(s.event_id ? "event" : "manual");
                   setDraft({
                     id: s.id,
                     source_label: s.source_label,
@@ -160,8 +288,9 @@ export function PointsAdmin({
                     event_id: s.event_id ?? "",
                     note: s.note,
                     awarded_at: isoToTorontoLocalInput(s.awarded_at),
-                  })
-                }
+                  });
+                  focusForm();
+                }}
               >
                 Edit
               </button>

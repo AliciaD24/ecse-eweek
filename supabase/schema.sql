@@ -27,10 +27,26 @@ create table if not exists events (
   starts_at timestamptz not null,
   ends_at timestamptz not null,
   categories text[] not null default '{}',
+  -- Accessibility & environment tags ('' = not specified)
+  setting text not null default '' check (setting in ('', 'indoor', 'outdoor', 'both')),
+  alcohol text not null default '' check (alcohol in ('', 'drinking', 'non_drinking')),
   created_at timestamptz not null default now(),
   check (ends_at > starts_at)
 );
 create index if not exists idx_events_starts_at on events (starts_at asc);
+
+-- Migration for databases created before the tags / name-only sign-ups update
+-- (safe to re-run; no-ops on a fresh database).
+alter table events add column if not exists setting text not null default '';
+alter table events add column if not exists alcohol text not null default '';
+do $$ begin
+  alter table events add constraint events_setting_check
+    check (setting in ('', 'indoor', 'outdoor', 'both'));
+exception when duplicate_object then null; end $$;
+do $$ begin
+  alter table events add constraint events_alcohol_check
+    check (alcohol in ('', 'drinking', 'non_drinking'));
+exception when duplicate_object then null; end $$;
 
 -- -----------------------------------------------------------------------------
 -- 2. Captains (~26) & Event Assignments
@@ -57,12 +73,21 @@ create table if not exists event_signups (
   id uuid primary key default gen_random_uuid(),
   event_id uuid not null references events(id) on delete cascade,
   participant_name text not null check (char_length(trim(participant_name)) between 1 and 80),
-  messenger_handle text not null check (char_length(trim(messenger_handle)) between 1 and 180),
+  -- Legacy: sign-ups are name-only now; kept so older rows aren't lost.
+  messenger_handle text not null default '' check (char_length(messenger_handle) <= 180),
   note text not null default '' check (char_length(note) <= 200),
   created_at timestamptz not null default now()
 );
 create index if not exists idx_event_signups_event_created
   on event_signups (event_id, created_at desc);
+
+-- Migration: Messenger handle is no longer collected at sign-up.
+alter table event_signups drop constraint if exists event_signups_messenger_handle_check;
+alter table event_signups alter column messenger_handle set default '';
+do $$ begin
+  alter table event_signups add constraint event_signups_messenger_handle_len
+    check (char_length(messenger_handle) <= 180);
+exception when duplicate_object then null; end $$;
 
 -- Aggregate RPC so public clients see RSVP counts without exposing Messenger handles
 create or replace function get_event_signup_counts()
@@ -226,7 +251,7 @@ revoke all on table event_signups from anon, authenticated;
 -- table-level SELECT grant with an explicit column list.
 revoke select on table events from anon, authenticated;
 grant select (id, title, short_description, long_description, access_info,
-  location, starts_at, ends_at, categories, created_at)
+  location, starts_at, ends_at, categories, setting, alcohol, created_at)
   on table events to anon, authenticated;
 
 revoke select on table scunt_submissions from anon, authenticated;
@@ -240,12 +265,22 @@ grant select (id, task_id, submitter_name, caption, media, external_url,
 insert into app_settings (id) values ('global') on conflict (id) do nothing;
 
 insert into event_categories (name, color) values
-  ('Competition', '#ffd23f'),
-  ('Social', '#ff7b54'),
-  ('Design Comp', '#4cc9f0'),
-  ('Scunts', '#6ee787'),
-  ('Administration', '#c77dff')
+  ('Day Events', '#facc15'),
+  ('Night Events', '#a78bfa'),
+  ('Sports', '#2dd4bf'),
+  ('Logic/Games', '#60a5fa'),
+  ('Rookie', '#f472b6'),
+  ('Design Comp', '#d97706'),
+  ('Ongoing', '#4ade80'),
+  ('DTCI', '#f87171'),
+  ('Social', '#fb923c'),
+  ('Scunts', '#86efac')
 on conflict (name) do nothing;
+
+-- Migration: the Administration category is retired.
+delete from event_categories where name = 'Administration';
+update events set categories = array_remove(categories, 'Administration')
+  where 'Administration' = any(categories);
 
 insert into scunt_sections (key, label, prefix, sort_order) values
   ('general', 'General', 'G', 0),

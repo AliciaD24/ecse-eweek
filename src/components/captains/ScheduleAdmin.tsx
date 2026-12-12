@@ -2,8 +2,10 @@
 
 import { useState } from "react";
 import { captainApi } from "@/components/captains/api";
+import { QuarterHourInput, snapToQuarterHour } from "@/components/captains/QuarterHourInput";
+import { ALCOHOL_LABEL, SETTING_LABEL } from "@/components/EventTags";
 import { isoToTorontoLocalInput, formatDateTime, torontoLocalInputToIso } from "@/lib/time";
-import type { Captain, EventCaptainLink, EventCategory, EventRow } from "@/lib/types";
+import type { Captain, EventAlcohol, EventCaptainLink, EventCategory, EventRow, EventSetting } from "@/lib/types";
 
 type EventDraft = {
   id: string | null;
@@ -16,6 +18,8 @@ type EventDraft = {
   starts_at: string; // datetime-local (Toronto)
   ends_at: string;
   categories: string[];
+  setting: EventSetting;
+  alcohol: EventAlcohol;
   captain_ids: string[];
 };
 
@@ -30,8 +34,22 @@ const BLANK_EVENT: EventDraft = {
   starts_at: "",
   ends_at: "",
   categories: [],
+  setting: "",
+  alcohol: "",
   captain_ids: [],
 };
+
+const SETTING_OPTIONS: { value: EventSetting; label: string }[] = [
+  { value: "", label: "Not set" },
+  { value: "indoor", label: SETTING_LABEL.indoor },
+  { value: "outdoor", label: SETTING_LABEL.outdoor },
+  { value: "both", label: SETTING_LABEL.both },
+];
+const ALCOHOL_OPTIONS: { value: EventAlcohol; label: string }[] = [
+  { value: "", label: "Not set" },
+  { value: "drinking", label: "Drinking" },
+  { value: "non_drinking", label: ALCOHOL_LABEL.non_drinking },
+];
 
 type CaptainDraft = { id: string | null; name: string; role_label: string; messenger_url: string };
 const BLANK_CAPTAIN: CaptainDraft = { id: null, name: "", role_label: "Captain", messenger_url: "" };
@@ -66,9 +84,11 @@ export function ScheduleAdmin({
       access_info: e.access_info,
       captain_notes: e.captain_notes,
       location: e.location,
-      starts_at: isoToTorontoLocalInput(e.starts_at),
-      ends_at: isoToTorontoLocalInput(e.ends_at),
+      starts_at: snapToQuarterHour(isoToTorontoLocalInput(e.starts_at)),
+      ends_at: snapToQuarterHour(isoToTorontoLocalInput(e.ends_at)),
       categories: e.categories,
+      setting: e.setting ?? "",
+      alcohol: e.alcohol ?? "",
       captain_ids: captainsFor(e.id),
     });
     setError("");
@@ -156,12 +176,12 @@ export function ScheduleAdmin({
             </div>
             <div className="grid gap-3 sm:grid-cols-2">
               <div>
-                <label>Starts (Montréal time)</label>
-                <input type="datetime-local" required value={draft.starts_at} onChange={(e) => setDraft({ ...draft, starts_at: e.target.value })} />
+                <label htmlFor="ev-start">Starts (Montréal time)</label>
+                <QuarterHourInput id="ev-start" required value={draft.starts_at} onChange={(v) => setDraft({ ...draft, starts_at: v })} />
               </div>
               <div>
-                <label>Ends (Montréal time)</label>
-                <input type="datetime-local" required value={draft.ends_at} onChange={(e) => setDraft({ ...draft, ends_at: e.target.value })} />
+                <label htmlFor="ev-end">Ends (Montréal time)</label>
+                <QuarterHourInput id="ev-end" required value={draft.ends_at} onChange={(v) => setDraft({ ...draft, ends_at: v })} />
               </div>
             </div>
             <div>
@@ -202,6 +222,26 @@ export function ScheduleAdmin({
                 </div>
               </div>
             )}
+            <fieldset className="space-y-2 rounded-lg border border-line p-3">
+              <legend className="px-1 text-xs font-bold uppercase tracking-wide text-muted">
+                Accessibility &amp; Environment
+              </legend>
+              <Segmented
+                label="Setting"
+                options={SETTING_OPTIONS}
+                value={draft.setting}
+                onChange={(v) => setDraft({ ...draft, setting: v })}
+              />
+              <Segmented
+                label="Alcohol presence"
+                options={ALCOHOL_OPTIONS}
+                value={draft.alcohol}
+                onChange={(v) => setDraft({ ...draft, alcohol: v })}
+              />
+              {draft.alcohol === "drinking" && (
+                <p className="text-xs text-rust-soft">Shows an &ldquo;Alcohol will be present&rdquo; notice on the event.</p>
+              )}
+            </fieldset>
             <div>
               <label>Captains at this event</label>
               {!captains.length ? (
@@ -312,6 +352,38 @@ export function ScheduleAdmin({
           {!captains.length && <li className="p-3 text-muted">No captains yet.</li>}
         </ul>
       </section>
+    </div>
+  );
+}
+
+function Segmented<T extends string>({
+  label,
+  options,
+  value,
+  onChange,
+}: {
+  label: string;
+  options: { value: T; label: string }[];
+  value: T;
+  onChange: (v: T) => void;
+}) {
+  return (
+    <div>
+      <div className="mb-1 text-xs text-muted">{label}</div>
+      <div role="radiogroup" aria-label={label} className="flex flex-wrap gap-1.5">
+        {options.map((o) => (
+          <button
+            key={o.value || "none"}
+            type="button"
+            role="radio"
+            aria-checked={value === o.value}
+            onClick={() => onChange(o.value)}
+            className={`chip px-3 py-1 ${value === o.value ? "border-accent bg-accent/15 text-accent" : "text-muted"}`}
+          >
+            {o.label}
+          </button>
+        ))}
+      </div>
     </div>
   );
 }

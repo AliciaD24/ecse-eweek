@@ -9,7 +9,15 @@ export type EventRow = {
   starts_at: string;
   ends_at: string;
   categories: string[];
+  setting: EventSetting;
+  alcohol: EventAlcohol;
 };
+
+/** '' means not specified. */
+export type EventSetting = "" | "indoor" | "outdoor" | "both";
+export type EventAlcohol = "" | "drinking" | "non_drinking";
+export const EVENT_SETTINGS: EventSetting[] = ["", "indoor", "outdoor", "both"];
+export const EVENT_ALCOHOL: EventAlcohol[] = ["", "drinking", "non_drinking"];
 
 export type EventCategory = { id: string; name: string; color: string };
 
@@ -121,7 +129,6 @@ export type EventSignup = {
   id: string;
   event_id: string;
   participant_name: string;
-  messenger_handle: string;
   note: string;
   created_at: string;
 };

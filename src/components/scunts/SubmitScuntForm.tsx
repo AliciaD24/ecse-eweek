@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import { prepareMedia, uploadToR2, type UploadedMedia } from "@/lib/media-client";
+import { MAX_IMAGE_MB, MAX_VIDEO_MB } from "@/lib/media-limits";
 import { useParticipantProfile } from "@/lib/participant";
 import type { ScuntPrompt, ScuntSubmission } from "@/lib/types";
 
@@ -115,7 +116,15 @@ export function SubmitScuntForm({
           accept="image/*,video/*"
           multiple
           onChange={(e) => setFiles([...(e.target.files ?? [])].slice(0, MAX_FILES))}
+          aria-describedby="scunt-size-limit"
         />
+        <p
+          id="scunt-size-limit"
+          className="mt-1.5 rounded-md border border-warn/40 bg-warn/10 px-2 py-1 text-xs font-semibold text-warn"
+        >
+          Max file size: {MAX_IMAGE_MB} MB per photo, {MAX_VIDEO_MB} MB per video (after compression). For
+          longer videos, paste a Google Drive or YouTube link below.
+        </p>
         <p className="mt-1 text-xs text-muted">
           Photos are shrunk to 1600px JPEG, videos to 720p MP4 on your phone before upload.
         </p>

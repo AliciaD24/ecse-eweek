@@ -1,6 +1,13 @@
 import { int, isoOrNull, isUuid, str } from "@/lib/http";
 import { messengerUrl } from "@/lib/messenger";
-import { DELIVERABLE_STATUSES, type DeliverableStatus } from "@/lib/types";
+import {
+  DELIVERABLE_STATUSES,
+  EVENT_ALCOHOL,
+  EVENT_SETTINGS,
+  type DeliverableStatus,
+  type EventAlcohol,
+  type EventSetting,
+} from "@/lib/types";
 
 type Row = Record<string, unknown>;
 type SanitizeResult = { row: Row } | { error: string };
@@ -49,6 +56,12 @@ export const RESOURCES: Record<string, ResourceConfig> = {
         Array.isArray(v)
           ? v.map((c) => str(c, 24)).filter(Boolean).slice(0, 8)
           : [],
+      );
+      pick(row, body, partial, "setting", (v) =>
+        EVENT_SETTINGS.includes(v as EventSetting) ? v : "",
+      );
+      pick(row, body, partial, "alcohol", (v) =>
+        EVENT_ALCOHOL.includes(v as EventAlcohol) ? v : "",
       );
       if (!partial || has(body, "title")) {
         const err = requireText(row, "title", "Title");

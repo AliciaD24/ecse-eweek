@@ -45,9 +45,9 @@ function unwrap<T>(res: { data: T | null; error: { message: string } | null }): 
 }
 
 const EVENT_COLS =
-  "id,title,short_description,long_description,access_info,captain_notes,location,starts_at,ends_at,categories";
+  "id,title,short_description,long_description,access_info,captain_notes,location,starts_at,ends_at,categories,setting,alcohol";
 const PUBLIC_EVENT_COLS =
-  "id,title,short_description,long_description,access_info,location,starts_at,ends_at,categories";
+  "id,title,short_description,long_description,access_info,location,starts_at,ends_at,categories,setting,alcohol";
 
 /** Public schedule: events + assigned captains + categories + RSVP counts. */
 export async function getSchedule() {

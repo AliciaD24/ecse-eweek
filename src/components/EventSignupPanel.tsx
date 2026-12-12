@@ -4,8 +4,8 @@ import { useState } from "react";
 import { useParticipantProfile } from "@/lib/participant";
 
 /**
- * Two-field RSVP. Messenger handles are written server-side only; the response
- * contains nothing but the public RSVP count.
+ * One-field RSVP (name only). The response contains nothing but the public
+ * RSVP count; the roster itself is only visible in /captains.
  */
 export function EventSignupPanel({
   eventId,
@@ -20,7 +20,6 @@ export function EventSignupPanel({
 }) {
   const [profile, saveProfile] = useParticipantProfile();
   const [name, setName] = useState<string | null>(null);
-  const [handle, setHandle] = useState<string | null>(null);
   const [honeypot, setHoneypot] = useState("");
   const [count, setCount] = useState(initialCount);
   const [state, setState] = useState<"idle" | "sending" | "done" | "error">("idle");
@@ -28,7 +27,6 @@ export function EventSignupPanel({
 
   // Fields fall back to the cached profile until the user edits them.
   const nameValue = name ?? profile.participant_name;
-  const handleValue = handle ?? profile.messenger_handle;
 
   async function submit(e: React.FormEvent) {
     e.preventDefault();
@@ -40,7 +38,6 @@ export function EventSignupPanel({
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           participant_name: nameValue,
-          messenger_handle: handleValue,
           website: honeypot,
         }),
       });
@@ -50,17 +47,14 @@ export function EventSignupPanel({
         error?: string;
       };
       if (!res.ok) throw new Error(data.error ?? "Sign-up failed.");
-      saveProfile({
-        participant_name: nameValue.trim(),
-        messenger_handle: handleValue.trim(),
-      });
+      saveProfile({ participant_name: nameValue.trim() });
       setCount(data.count ?? count);
       onCount?.(data.count ?? count);
       setState("done");
       setMessage(
         data.alreadySignedUp
-          ? "You were already on the list — details updated."
-          : "You're in! A captain may message you on Messenger.",
+          ? "You're already on the list."
+          : "You're in! See you there.",
       );
     } catch (err) {
       setState("error");
@@ -79,9 +73,9 @@ export function EventSignupPanel({
       {ended ? (
         <p className="text-sm text-muted">This event has ended.</p>
       ) : (
-        <form onSubmit={submit} className="space-y-3">
-          <div>
-            <label htmlFor={`name-${eventId}`}>Full name</label>
+        <form onSubmit={submit} className="space-y-2">
+          <label htmlFor={`name-${eventId}`}>Your full name</label>
+          <div className="flex gap-2">
             <input
               id={`name-${eventId}`}
               required
@@ -89,24 +83,13 @@ export function EventSignupPanel({
               autoComplete="name"
               value={nameValue}
               onChange={(e) => setName(e.target.value)}
+              className="min-w-0 flex-1"
             />
+            <button type="submit" className="btn btn-primary shrink-0" disabled={state === "sending" || state === "done"}>
+              {state === "sending" ? "…" : state === "done" ? "✓ In" : "I'm in"}
+            </button>
           </div>
-          <div>
-            <label htmlFor={`handle-${eventId}`}>
-              Facebook Messenger profile link or handle
-            </label>
-            <input
-              id={`handle-${eventId}`}
-              required
-              maxLength={180}
-              placeholder="m.me/your.name or facebook.com/your.name"
-              value={handleValue}
-              onChange={(e) => setHandle(e.target.value)}
-            />
-            <p className="mt-1 text-xs text-muted">
-              Only visible to E-Week captains, never shown publicly.
-            </p>
-          </div>
+          <p className="text-xs text-muted">Only captains see the list of names.</p>
           {/* Honeypot: hidden from humans */}
           <input
             type="text"
@@ -118,9 +101,6 @@ export function EventSignupPanel({
             className="!hidden"
             aria-hidden
           />
-          <button type="submit" className="btn btn-primary w-full" disabled={state === "sending"}>
-            {state === "sending" ? "Signing up…" : state === "done" ? "Update my RSVP" : "I'm in"}
-          </button>
           {message && (
             <p className={`text-sm ${state === "error" ? "text-bad" : "text-good"}`}>{message}</p>
           )}

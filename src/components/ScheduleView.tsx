@@ -1,13 +1,62 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useMemo, useState, useSyncExternalStore } from "react";
 import { CaptainList } from "@/components/CaptainList";
 import { CategoryChips, EventModal } from "@/components/EventModal";
-import { formatDateTime, formatTimeRange, groupByTorontoDay, torontoDayKey } from "@/lib/time";
+import { EventTags, eventTagIcons } from "@/components/EventTags";
+import {
+  formatDateTime,
+  formatTime,
+  formatTimeRange,
+  groupByTorontoDay,
+  torontoDayKey,
+  torontoLocalInputToIso,
+  TORONTO_TZ,
+} from "@/lib/time";
 import { useNow } from "@/lib/use-now";
 import type { EventCategory, EventWithCaptains } from "@/lib/types";
 
 const ONGOING_MS = 12 * 60 * 60 * 1000;
+const PX_PER_MIN = 1; // 60px per hour in the week grid
+const MAX_GRID_MIN = 30 * 60; // grid never extends past 6 AM the next day
+
+type View = "week" | "agenda";
+type Day = { dayKey: string; label: string; items: EventWithCaptains[] };
+
+// Default view follows screen width until the user picks one.
+const wideQuery = "(min-width: 768px)";
+function subscribeWide(cb: () => void) {
+  const mq = window.matchMedia(wideQuery);
+  mq.addEventListener("change", cb);
+  return () => mq.removeEventListener("change", cb);
+}
+const getWide = () => window.matchMedia(wideQuery).matches;
+
+const shortDay = (iso: string) =>
+  new Intl.DateTimeFormat("en-CA", {
+    timeZone: TORONTO_TZ,
+    weekday: "short",
+    month: "short",
+    day: "numeric",
+  }).format(new Date(iso));
+
+function hourLabel(min: number) {
+  const h = Math.floor(min / 60) % 24;
+  const suffix = h < 12 ? "AM" : "PM";
+  return `${h % 12 || 12} ${suffix}`;
+}
+
+function categoryColor(e: EventWithCaptains, categories: EventCategory[]) {
+  // Prefer a specific category over the generic Day/Night buckets.
+  const names = [...e.categories].sort(
+    (a, b) => Number(/^(Day|Night) Events$/.test(a)) - Number(/^(Day|Night) Events$/.test(b)),
+  );
+  for (const n of names) {
+    const c = categories.find((x) => x.name === n);
+    if (c) return c.color;
+  }
+  return "#22c55e";
+}
 
 export function ScheduleView({
   events,
@@ -21,7 +70,11 @@ export function ScheduleView({
   serverNow: number;
 }) {
   const now = useNow(serverNow);
+  const wide = useSyncExternalStore(subscribeWide, getWide, () => true);
+  const [chosenView, setChosenView] = useState<View | null>(null);
+  const view: View = chosenView ?? (wide ? "week" : "agenda");
   const [filter, setFilter] = useState<string | null>(null);
+  const [dayFilter, setDayFilter] = useState<string | null>(null);
   const [openId, setOpenId] = useState<string | null>(null);
   const [localCounts, setLocalCounts] = useState(counts);
 
@@ -34,46 +87,70 @@ export function ScheduleView({
       days: groupByTorontoDay(
         visible.filter((e) => !isOngoing(e)),
         (e) => e.starts_at,
-      ),
+      ) as Day[],
     };
   }, [events, filter]);
 
   const todayKey = torontoDayKey(new Date(now));
   const open = events.find((e) => e.id === openId) ?? null;
+  const agendaDays = dayFilter ? days.filter((d) => d.dayKey === dayFilter) : days;
 
   return (
-    <div className="space-y-6">
-      {categories.length > 0 && (
-        <div className="flex flex-wrap gap-2">
-          <button
-            type="button"
-            onClick={() => setFilter(null)}
-            className={`chip ${filter === null ? "border-accent text-accent" : "text-muted"}`}
-          >
-            All
-          </button>
-          {categories.map((c) => (
+    <div className="space-y-5">
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <div role="tablist" aria-label="Schedule view" className="inline-flex rounded-xl border border-line bg-panel p-1">
+          {(
+            [
+              ["week", "Week"],
+              ["agenda", "Day / Agenda"],
+            ] as const
+          ).map(([id, label]) => (
             <button
-              key={c.id}
+              key={id}
               type="button"
-              onClick={() => setFilter(filter === c.name ? null : c.name)}
-              className="chip"
-              style={
-                filter === c.name
-                  ? { borderColor: c.color, color: c.color }
-                  : { color: "var(--color-muted)" }
-              }
+              role="tab"
+              aria-selected={view === id}
+              onClick={() => setChosenView(id)}
+              className={`rounded-lg px-3 py-1.5 text-sm font-semibold ${
+                view === id ? "bg-accent text-accent-ink" : "text-muted hover:text-text"
+              }`}
             >
-              {c.name}
+              {label}
             </button>
           ))}
         </div>
-      )}
+        {categories.length > 0 && (
+          <div className="flex flex-wrap gap-1.5">
+            <button
+              type="button"
+              onClick={() => setFilter(null)}
+              className={`chip ${filter === null ? "border-accent text-accent" : "text-muted"}`}
+            >
+              All
+            </button>
+            {categories.map((c) => (
+              <button
+                key={c.id}
+                type="button"
+                onClick={() => setFilter(filter === c.name ? null : c.name)}
+                className="chip"
+                style={
+                  filter === c.name
+                    ? { borderColor: c.color, color: c.color }
+                    : { color: "var(--color-muted)" }
+                }
+              >
+                {c.name}
+              </button>
+            ))}
+          </div>
+        )}
+      </div>
 
       {ongoing.length > 0 && (
-        <section className="card border-info/40 p-4">
-          <h2 className="mb-2 text-xs font-bold uppercase tracking-widest text-info">Ongoing all week</h2>
-          <ul className="space-y-2">
+        <section className="card rust-edge p-4">
+          <h2 className="mb-2 text-xs font-bold uppercase tracking-widest text-rust-soft">Ongoing all week</h2>
+          <ul className="grid gap-1 sm:grid-cols-2">
             {ongoing.map((e) => (
               <li key={e.id}>
                 <button
@@ -93,55 +170,86 @@ export function ScheduleView({
         </section>
       )}
 
-      {!days.length && !ongoing.length && (
-        <p className="text-muted">No events scheduled yet.</p>
+      {!days.length && !ongoing.length && <p className="text-muted">No events scheduled yet.</p>}
+
+      {view === "week" && days.length > 0 && (
+        <WeekGrid days={days} categories={categories} now={now} todayKey={todayKey} onOpen={setOpenId} />
       )}
 
-      {days.map((day) => (
-        <section key={day.dayKey} id={`day-${day.dayKey}`}>
-          <h2 className="sticky top-[57px] z-10 -mx-4 mb-2 bg-ink/95 px-4 py-2 text-sm font-bold uppercase tracking-widest backdrop-blur">
-            {day.label}
-            {day.dayKey === todayKey && <span className="ml-2 text-accent">· Today</span>}
-          </h2>
-          <ul className="space-y-2">
-            {day.items.map((e) => {
-              const live = Date.parse(e.starts_at) <= now && Date.parse(e.ends_at) > now;
-              const past = Date.parse(e.ends_at) <= now;
-              return (
-                <li key={e.id}>
-                  <div
-                    role="button"
-                    tabIndex={0}
-                    onClick={() => setOpenId(e.id)}
-                    onKeyDown={(ev) => (ev.key === "Enter" || ev.key === " ") && setOpenId(e.id)}
-                    className={`card flex cursor-pointer gap-4 p-4 hover:border-accent ${live ? "border-accent/60" : ""} ${past ? "opacity-60" : ""}`}
-                  >
-                    <div className="w-20 shrink-0 text-sm font-semibold text-accent">
-                      {formatTimeRange(e.starts_at, e.ends_at).split(" – ")[0]}
-                      {live && <div className="text-[11px] font-bold uppercase text-accent">● Live</div>}
-                    </div>
-                    <div className="min-w-0 flex-1 space-y-1">
-                      <div className="font-bold leading-tight">{e.title}</div>
-                      <div className="text-xs text-muted">
-                        {formatTimeRange(e.starts_at, e.ends_at)}
-                        {e.location && ` · 📍 ${e.location}`}
+      {view === "agenda" && days.length > 0 && (
+        <>
+          <div className="-mx-4 flex gap-1.5 overflow-x-auto px-4 pb-1">
+            <button
+              type="button"
+              onClick={() => setDayFilter(null)}
+              className={`chip shrink-0 px-3 py-1 text-xs ${dayFilter === null ? "border-accent bg-accent text-accent-ink" : "text-muted"}`}
+            >
+              All days
+            </button>
+            {days.map((d, i) => (
+              <button
+                key={d.dayKey}
+                type="button"
+                onClick={() => setDayFilter(dayFilter === d.dayKey ? null : d.dayKey)}
+                className={`chip shrink-0 px-3 py-1 text-xs ${
+                  dayFilter === d.dayKey ? "border-accent bg-accent text-accent-ink" : "text-muted"
+                }`}
+              >
+                Day {i + 1} · {shortDay(d.items[0].starts_at)}
+                {d.dayKey === todayKey && " · Today"}
+              </button>
+            ))}
+          </div>
+
+          {agendaDays.map((day) => (
+            <section key={day.dayKey} id={`day-${day.dayKey}`}>
+              <h2 className="sticky top-[59px] z-10 -mx-4 mb-2 bg-ink/95 px-4 py-2 text-sm font-bold uppercase tracking-widest backdrop-blur">
+                {day.label}
+                {day.dayKey === todayKey && <span className="ml-2 text-accent">· Today</span>}
+              </h2>
+              <ul className="space-y-2">
+                {day.items.map((e) => {
+                  const live = Date.parse(e.starts_at) <= now && Date.parse(e.ends_at) > now;
+                  const past = Date.parse(e.ends_at) <= now;
+                  return (
+                    <li key={e.id}>
+                      <div
+                        role="button"
+                        tabIndex={0}
+                        onClick={() => setOpenId(e.id)}
+                        onKeyDown={(ev) => (ev.key === "Enter" || ev.key === " ") && setOpenId(e.id)}
+                        className={`card flex cursor-pointer gap-4 p-4 hover:border-accent ${live ? "border-accent/60" : ""} ${past ? "opacity-60" : ""}`}
+                        style={{ borderLeft: `4px solid ${categoryColor(e, categories)}` }}
+                      >
+                        <div className="w-20 shrink-0 text-sm font-semibold text-accent">
+                          {formatTime(e.starts_at)}
+                          {live && <div className="text-[11px] font-bold uppercase text-accent">● Live</div>}
+                        </div>
+                        <div className="min-w-0 flex-1 space-y-1">
+                          <div className="font-bold leading-tight">{e.title}</div>
+                          <div className="text-xs text-muted">
+                            {formatTimeRange(e.starts_at, e.ends_at)}
+                            {e.location && ` · 📍 ${e.location}`}
+                          </div>
+                          {e.short_description && <p className="text-sm">{e.short_description}</p>}
+                          <CategoryChips names={e.categories} categories={categories} />
+                          <EventTags setting={e.setting} alcohol={e.alcohol} />
+                          <CaptainList captains={e.captains} compact />
+                        </div>
+                        <div className="shrink-0 text-right text-xs text-muted">
+                          {localCounts[e.id] ?? 0}
+                          <br />
+                          going
+                        </div>
                       </div>
-                      {e.short_description && <p className="text-sm">{e.short_description}</p>}
-                      <CategoryChips names={e.categories} categories={categories} />
-                      <CaptainList captains={e.captains} compact />
-                    </div>
-                    <div className="shrink-0 text-right text-xs text-muted">
-                      {localCounts[e.id] ?? 0}
-                      <br />
-                      going
-                    </div>
-                  </div>
-                </li>
-              );
-            })}
-          </ul>
-        </section>
-      ))}
+                    </li>
+                  );
+                })}
+              </ul>
+            </section>
+          ))}
+        </>
+      )}
 
       <EventModal
         event={open}
@@ -151,6 +259,161 @@ export function ScheduleView({
         onClose={() => setOpenId(null)}
         onCount={(id, c) => setLocalCounts((prev) => ({ ...prev, [id]: c }))}
       />
+    </div>
+  );
+}
+
+type Placed = {
+  event: EventWithCaptains;
+  top: number;
+  height: number;
+  lane: number;
+  lanes: number;
+};
+
+/** Side-by-side lanes for overlapping events (classic calendar packing). */
+function layoutDay(day: Day): { placed: Placed[]; dayStart: number } {
+  const dayStart = Date.parse(torontoLocalInputToIso(`${day.dayKey}T00:00`) ?? "");
+  const items = day.items
+    .map((event) => {
+      const start = (Date.parse(event.starts_at) - dayStart) / 60000;
+      const end = Math.min((Date.parse(event.ends_at) - dayStart) / 60000, MAX_GRID_MIN);
+      return { event, start, end: Math.max(end, start + 15) };
+    })
+    .sort((a, b) => a.start - b.start || b.end - a.end);
+
+  const placed: Placed[] = [];
+  let cluster: (Placed & { end: number })[] = [];
+  let laneEnds: number[] = [];
+  let clusterEnd = -Infinity;
+  const flush = () => {
+    for (const p of cluster) placed.push({ ...p, lanes: laneEnds.length });
+    cluster = [];
+    laneEnds = [];
+  };
+  for (const it of items) {
+    if (it.start >= clusterEnd) {
+      flush();
+      clusterEnd = -Infinity;
+    }
+    let lane = laneEnds.findIndex((end) => end <= it.start);
+    if (lane === -1) {
+      lane = laneEnds.length;
+      laneEnds.push(it.end);
+    } else laneEnds[lane] = it.end;
+    clusterEnd = Math.max(clusterEnd, it.end);
+    cluster.push({ event: it.event, top: it.start, height: it.end - it.start, lane, lanes: 0, end: it.end });
+  }
+  flush();
+  return { placed, dayStart };
+}
+
+function WeekGrid({
+  days,
+  categories,
+  now,
+  todayKey,
+  onOpen,
+}: {
+  days: Day[];
+  categories: EventCategory[];
+  now: number;
+  todayKey: string;
+  onOpen: (id: string) => void;
+}) {
+  const columns = useMemo(() => days.map((d) => ({ day: d, ...layoutDay(d) })), [days]);
+  const allPlaced = columns.flatMap((c) => c.placed);
+  const gridStart = Math.floor(Math.min(...allPlaced.map((p) => p.top)) / 60) * 60;
+  const gridEnd = Math.min(
+    MAX_GRID_MIN,
+    Math.ceil(Math.max(...allPlaced.map((p) => p.top + p.height)) / 60) * 60,
+  );
+  const hours: number[] = [];
+  for (let m = gridStart; m < gridEnd; m += 60) hours.push(m);
+  const height = (gridEnd - gridStart) * PX_PER_MIN;
+
+  return (
+    <div className="card max-h-[78vh] overflow-auto">
+      <div className="grid min-w-max" style={{ gridTemplateColumns: `3.5rem repeat(${days.length}, minmax(11rem, 1fr))` }}>
+        {/* Header row */}
+        <div className="sticky left-0 top-0 z-30 border-b border-line bg-panel" />
+        {columns.map(({ day }, i) => (
+          <div
+            key={day.dayKey}
+            className={`sticky top-0 z-20 border-b border-l border-line bg-panel px-2 py-2 text-center ${
+              day.dayKey === todayKey ? "text-accent" : ""
+            }`}
+          >
+            <div className="text-[11px] font-bold uppercase tracking-widest text-muted">Day {i + 1}</div>
+            <div className="text-sm font-bold">{shortDay(day.items[0].starts_at)}</div>
+          </div>
+        ))}
+
+        {/* Hour gutter */}
+        <div className="sticky left-0 z-10 bg-panel" style={{ height }}>
+          {hours.map((m) => (
+            <div
+              key={m}
+              className="absolute right-1 -translate-y-2 text-[10px] text-muted"
+              style={{ top: (m - gridStart) * PX_PER_MIN }}
+            >
+              {hourLabel(m)}
+            </div>
+          ))}
+        </div>
+
+        {/* Day columns */}
+        {columns.map(({ day, placed, dayStart }) => {
+          const nowMin = (now - dayStart) / 60000;
+          const showNow = nowMin >= gridStart && nowMin <= gridEnd;
+          return (
+            <div key={day.dayKey} className="relative border-l border-line" style={{ height }}>
+              {hours.map((m) => (
+                <div
+                  key={m}
+                  className={`absolute inset-x-0 border-t ${m % 1440 === 0 ? "border-rust/50" : "border-line/60"}`}
+                  style={{ top: (m - gridStart) * PX_PER_MIN }}
+                />
+              ))}
+              {showNow && (
+                <div
+                  className="absolute inset-x-0 z-10 h-0.5 bg-accent shadow-[0_0_8px_var(--color-accent)]"
+                  style={{ top: (nowMin - gridStart) * PX_PER_MIN }}
+                  aria-label="Now"
+                />
+              )}
+              {placed.map((p) => {
+                const color = categoryColor(p.event, categories);
+                const past = Date.parse(p.event.ends_at) <= now;
+                const icons = eventTagIcons(p.event.setting, p.event.alcohol);
+                return (
+                  <button
+                    key={p.event.id}
+                    type="button"
+                    onClick={() => onOpen(p.event.id)}
+                    title={`${p.event.title} · ${formatTimeRange(p.event.starts_at, p.event.ends_at)}`}
+                    className={`absolute overflow-hidden rounded-md border px-1.5 py-1 text-left text-[11px] leading-tight hover:z-20 hover:brightness-125 ${past ? "opacity-55" : ""}`}
+                    style={{
+                      top: (p.top - gridStart) * PX_PER_MIN + 1,
+                      height: p.height * PX_PER_MIN - 2,
+                      left: `calc(${(p.lane / p.lanes) * 100}% + 2px)`,
+                      width: `calc(${100 / p.lanes}% - 4px)`,
+                      background: `color-mix(in srgb, ${color} 22%, var(--color-panel))`,
+                      borderColor: `color-mix(in srgb, ${color} 60%, transparent)`,
+                    }}
+                  >
+                    <div className="font-semibold text-text">{p.event.title}</div>
+                    <div className="text-muted">
+                      {formatTime(p.event.starts_at)}
+                      {icons && ` ${icons}`}
+                    </div>
+                  </button>
+                );
+              })}
+            </div>
+          );
+        })}
+      </div>
     </div>
   );
 }

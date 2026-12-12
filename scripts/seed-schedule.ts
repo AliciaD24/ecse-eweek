@@ -23,13 +23,14 @@ import { torontoLocalInputToIso, formatDateTime } from "../src/lib/time.ts";
 // Config
 // ---------------------------------------------------------------------------
 const NEW_CATEGORIES: Record<string, string> = {
-  "Day Events": "#ffb703",
-  Sports: "#2ec4b6",
-  Rookie: "#f15bb5",
-  "Night Events": "#7b2cbf",
-  "Design Comp": "#4cc9f0",
-  Ongoing: "#6ee787",
-  DTCI: "#ef476f",
+  "Day Events": "#facc15",
+  "Night Events": "#a78bfa",
+  Sports: "#2dd4bf",
+  "Logic/Games": "#60a5fa",
+  Rookie: "#f472b6",
+  "Design Comp": "#d97706",
+  Ongoing: "#4ade80",
+  DTCI: "#f87171",
 };
 
 const SPORT_TYPES = new Set([
@@ -40,6 +41,16 @@ const SPORT_TYPES = new Set([
   "Mountain Run",
   "Chariot Races",
 ]);
+
+/** Brain / table-game events. */
+const LOGIC_GAME_PATTERN =
+  /^(Spelling Bee|Trivia|Chess|Beer Die|Foosball|Aptitude Test|Are You Smarter|Video Games|Drunk Puzzling|3 Man)/i;
+
+/** Locations that are outside (matched against the CSV location). */
+const OUTDOOR_PATTERN =
+  /lower field|iron rink|mont royal|courtyard|roddick|downtown|campus-wide/i;
+const INDOOR_PATTERN =
+  /common room|caf[eé] campus|pool|arena|bar|imagemotion|bain|gerts|lounge|office|lobby|eus mall/i;
 
 /** Events at or after this hour are "Night Events". */
 const NIGHT_START_HOUR = 21;
@@ -203,7 +214,22 @@ type EventInsert = {
   starts_at: string;
   ends_at: string;
   categories: string[];
+  setting: "" | "indoor" | "outdoor" | "both";
+  alcohol: "" | "drinking" | "non_drinking";
 };
+
+function settingFor(location: string): EventInsert["setting"] {
+  if (/^everywhere/i.test(location)) return "both";
+  const out = OUTDOOR_PATTERN.test(location);
+  const inside = INDOOR_PATTERN.test(location);
+  return out && inside ? "both" : out ? "outdoor" : inside ? "indoor" : "";
+}
+
+function alcoholFor(level: string): EventInsert["alcohol"] {
+  if (/^(not present|non-drinking)$/i.test(level)) return "non_drinking";
+  if (/present/i.test(level)) return "drinking";
+  return "";
+}
 
 function yes(v: string) {
   return /^yes$/i.test(v);
@@ -226,6 +252,7 @@ function categorize(r: CsvRow, startHour: number, ongoing: boolean): string[] {
   if (ongoing) cats.add("Ongoing");
   else cats.add(startHour >= NIGHT_START_HOUR ? "Night Events" : "Day Events");
   if (SPORT_TYPES.has(r.event_type)) cats.add("Sports");
+  if (LOGIC_GAME_PATTERN.test(r.event_type)) cats.add("Logic/Games");
   if (
     /rookie/i.test(r.event_type) ||
     /^(\d[\d-]*\s+)?(all\s+)?rookies\b/i.test(r.participants)
@@ -296,6 +323,8 @@ function mapRow(r: CsvRow): EventInsert {
     starts_at: startsAt,
     ends_at: endsAt,
     categories: categorize(r, startHour, ongoing),
+    setting: settingFor(r.location),
+    alcohol: alcoholFor(r.alcohol_level),
   };
 }
 
@@ -321,7 +350,7 @@ async function main() {
   for (const e of events) {
     console.log(
       `• ${formatDateTime(e.starts_at)} → ${formatDateTime(e.ends_at)}  ${e.title}\n` +
-        `    [${e.categories.join(", ")}] @ ${e.location}`,
+        `    [${e.categories.join(", ")}] ${e.setting || "?"}/${e.alcohol || "?"} @ ${e.location}`,
     );
   }
 
