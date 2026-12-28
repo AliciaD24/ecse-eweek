@@ -8,6 +8,7 @@ import { PointsAdmin } from "@/components/captains/PointsAdmin";
 import { PromptsAdmin } from "@/components/captains/PromptsAdmin";
 import { ScheduleAdmin } from "@/components/captains/ScheduleAdmin";
 import { ScuntsQueue } from "@/components/captains/ScuntsQueue";
+import { StorageMeter } from "@/components/captains/StorageMeter";
 import type { CaptainData } from "@/components/captains/types";
 
 const TABS = [
@@ -42,6 +43,7 @@ export function CaptainDashboard({ data, loadError }: { data: CaptainData; loadE
       {loadError && (
         <div className="rounded-lg border border-bad/40 px-3 py-2 text-sm text-bad">{loadError}</div>
       )}
+      <StorageMeter />
       <div className="-mx-4 flex gap-1 overflow-x-auto px-4 pb-1">
         {TABS.map((t) => (
           <button
