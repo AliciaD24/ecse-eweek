@@ -1,10 +1,13 @@
 "use client";
 
+import Link from "next/link";
 import { useMemo, useState, useSyncExternalStore } from "react";
 import { CaptainList } from "@/components/CaptainList";
 import { CategoryChips, EventModal } from "@/components/EventModal";
-import { EventTags, eventTagIcons } from "@/components/EventTags";
+import { EventTags } from "@/components/EventTags";
+import { splitEventTitle } from "@/lib/event-title";
 import {
+  formatCountdown,
   formatDateTime,
   formatTime,
   formatTimeRange,
@@ -17,7 +20,9 @@ import { useNow } from "@/lib/use-now";
 import type { EventCategory, EventWithCaptains } from "@/lib/types";
 
 const ONGOING_MS = 12 * 60 * 60 * 1000;
-const PX_PER_MIN = 1; // 60px per hour in the week grid
+const PX_PER_MIN = 1.3; // 78px per hour in the week grid
+const GRID_PAD = 12; // room for the first hour label
+const LANE_MIN_REM = 4.5; // narrowest readable event block
 const MAX_GRID_MIN = 30 * 60; // grid never extends past 6 AM the next day
 
 type View = "week" | "agenda";
@@ -40,33 +45,48 @@ const shortDay = (iso: string) =>
     day: "numeric",
   }).format(new Date(iso));
 
+/** "10:00 a.m." -> "10 am" */
+const compactTime = (iso: string) =>
+  formatTime(iso)
+    .replace(":00", "")
+    .replace(/\s*([ap])\.?m\.?/i, (_, x: string) => ` ${x.toLowerCase()}m`);
+
+/** "10 am–12 pm", or "1–3 pm" when both halves match. */
+function compactRange(startIso: string, endIso: string) {
+  const start = compactTime(startIso);
+  const end = compactTime(endIso);
+  return `${start.slice(-2) === end.slice(-2) ? start.slice(0, -3) : start}–${end}`;
+}
+
 function hourLabel(min: number) {
   const h = Math.floor(min / 60) % 24;
   const suffix = h < 12 ? "AM" : "PM";
   return `${h % 12 || 12} ${suffix}`;
 }
 
-function categoryColor(e: EventWithCaptains, categories: EventCategory[]) {
+function mainCategory(e: EventWithCaptains, categories: EventCategory[]): EventCategory {
   // Prefer a specific category over the generic Day/Night buckets.
   const names = [...e.categories].sort(
     (a, b) => Number(/^(Day|Night) Events$/.test(a)) - Number(/^(Day|Night) Events$/.test(b)),
   );
   for (const n of names) {
     const c = categories.find((x) => x.name === n);
-    if (c) return c.color;
+    if (c) return c;
   }
-  return "#22c55e";
+  return { id: "", name: "", color: "#22c55e" };
 }
 
 export function ScheduleView({
   events,
   categories,
   counts,
+  scuntsClosesAt,
   serverNow,
 }: {
   events: EventWithCaptains[];
   categories: EventCategory[];
   counts: Record<string, number>;
+  scuntsClosesAt: string | null;
   serverNow: number;
 }) {
   const now = useNow(serverNow);
@@ -98,7 +118,7 @@ export function ScheduleView({
   return (
     <div className="space-y-5">
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <div role="tablist" aria-label="Schedule view" className="inline-flex rounded-xl border border-line bg-panel p-1">
+        <div role="tablist" aria-label="Schedule view" className="inline-flex overflow-hidden rounded-lg border border-line">
           {(
             [
               ["week", "Week"],
@@ -111,8 +131,8 @@ export function ScheduleView({
               role="tab"
               aria-selected={view === id}
               onClick={() => setChosenView(id)}
-              className={`rounded-lg px-3 py-1.5 text-sm font-semibold ${
-                view === id ? "bg-accent text-accent-ink" : "text-muted hover:text-text"
+              className={`px-4 py-1.5 text-sm font-semibold ${
+                view === id ? "bg-accent text-accent-ink" : "bg-panel text-muted hover:text-text"
               }`}
             >
               {label}
@@ -148,21 +168,18 @@ export function ScheduleView({
       </div>
 
       {ongoing.length > 0 && (
-        <section className="card rust-edge p-4">
-          <h2 className="mb-2 text-xs font-bold uppercase tracking-widest text-rust-soft">Ongoing all week</h2>
-          <ul className="grid gap-1 sm:grid-cols-2">
+        <section className="card flex flex-wrap items-stretch">
+          <h2 className="flex items-center px-4 py-2 text-base font-semibold text-rust-soft">All week</h2>
+          <ul className="flex flex-1 flex-wrap">
             {ongoing.map((e) => (
-              <li key={e.id}>
+              <li key={e.id} className="min-w-36 flex-1 border-l border-line">
                 <button
                   type="button"
                   onClick={() => setOpenId(e.id)}
-                  className="w-full rounded-lg p-2 text-left hover:bg-panel-2"
+                  className="h-full w-full px-3 py-2 text-left hover:bg-panel-2"
                 >
-                  <div className="font-semibold">{e.title}</div>
-                  <div className="text-xs text-muted">
-                    {formatDateTime(e.starts_at)} → {formatDateTime(e.ends_at)}
-                    {e.location && ` · ${e.location}`}
-                  </div>
+                  <div className="font-semibold leading-tight">{splitEventTitle(e.title).name}</div>
+                  <div className="text-xs text-muted">until {formatDateTime(e.ends_at)}</div>
                 </button>
               </li>
             ))}
@@ -170,10 +187,25 @@ export function ScheduleView({
         </section>
       )}
 
+      {scuntsClosesAt && (
+        <Link
+          href="/scunts"
+          className="card flex flex-wrap items-baseline gap-x-3 border-rust/60 px-4 py-2 hover:bg-panel-2"
+        >
+          <span className="font-display font-semibold text-rust-soft">Scunts deadline</span>
+          <span>{formatDateTime(scuntsClosesAt)}</span>
+          <span className="text-sm text-muted">
+            {Date.parse(scuntsClosesAt) > now
+              ? `${formatCountdown(Date.parse(scuntsClosesAt) - now)} left to submit`
+              : "Submissions are closed"}
+          </span>
+        </Link>
+      )}
+
       {!days.length && !ongoing.length && <p className="text-muted">No events scheduled yet.</p>}
 
       {view === "week" && days.length > 0 && (
-        <WeekGrid days={days} categories={categories} now={now} todayKey={todayKey} onOpen={setOpenId} />
+        <WeekGrid days={days} categories={categories} now={now} todayKey={todayKey} counts={localCounts} onOpen={setOpenId} />
       )}
 
       {view === "agenda" && days.length > 0 && (
@@ -202,8 +234,8 @@ export function ScheduleView({
           </div>
 
           {agendaDays.map((day) => (
-            <section key={day.dayKey} id={`day-${day.dayKey}`}>
-              <h2 className="sticky top-[59px] z-10 -mx-4 mb-2 bg-ink/95 px-4 py-2 text-sm font-bold uppercase tracking-widest backdrop-blur">
+            <section key={day.dayKey} id={`day-${day.dayKey}`} className="max-w-5xl">
+              <h2 className="sticky top-[56px] z-10 -mx-4 mb-2 bg-ink px-4 py-2 text-xl font-semibold">
                 {day.label}
                 {day.dayKey === todayKey && <span className="ml-2 text-accent">· Today</span>}
               </h2>
@@ -219,28 +251,27 @@ export function ScheduleView({
                         onClick={() => setOpenId(e.id)}
                         onKeyDown={(ev) => (ev.key === "Enter" || ev.key === " ") && setOpenId(e.id)}
                         className={`card flex cursor-pointer gap-4 p-4 hover:border-accent ${live ? "border-accent/60" : ""} ${past ? "opacity-60" : ""}`}
-                        style={{ borderLeft: `4px solid ${categoryColor(e, categories)}` }}
                       >
-                        <div className="w-20 shrink-0 text-sm font-semibold text-accent">
-                          {formatTime(e.starts_at)}
-                          {live && <div className="text-[11px] font-bold uppercase text-accent">● Live</div>}
+                        <div className="w-24 shrink-0 text-sm font-semibold sm:w-32">
+                          {compactRange(e.starts_at, e.ends_at)}
+                          {live && <div className="text-accent">Live now</div>}
                         </div>
                         <div className="min-w-0 flex-1 space-y-1">
-                          <div className="font-bold leading-tight">{e.title}</div>
-                          <div className="text-xs text-muted">
-                            {formatTimeRange(e.starts_at, e.ends_at)}
-                            {e.location && ` · 📍 ${e.location}`}
-                          </div>
+                          <div className="text-lg font-semibold leading-tight">{splitEventTitle(e.title).name}</div>
+                          {splitEventTitle(e.title).themed && (
+                            <div className="text-sm text-rust-soft">{splitEventTitle(e.title).themed}</div>
+                          )}
+                          {e.location && <div className="text-sm text-muted">{e.location}</div>}
                           {e.short_description && <p className="text-sm">{e.short_description}</p>}
-                          <CategoryChips names={e.categories} categories={categories} />
-                          <EventTags setting={e.setting} alcohol={e.alcohol} />
+                          <div className="flex flex-wrap gap-1 pt-1">
+                            <CategoryChips names={e.categories} categories={categories} />
+                            <EventTags setting={e.setting} alcohol={e.alcohol} />
+                          </div>
                           <CaptainList captains={e.captains} compact />
                         </div>
-                        <div className="shrink-0 text-right text-xs text-muted">
-                          {localCounts[e.id] ?? 0}
-                          <br />
-                          going
-                        </div>
+                        {(localCounts[e.id] ?? 0) > 0 && (
+                          <div className="shrink-0 text-sm text-muted">{localCounts[e.id]} going</div>
+                        )}
                       </div>
                     </li>
                   );
@@ -269,10 +300,12 @@ type Placed = {
   height: number;
   lane: number;
   lanes: number;
+  /** Lanes this block covers, including free ones to its right. */
+  span: number;
 };
 
 /** Side-by-side lanes for overlapping events (classic calendar packing). */
-function layoutDay(day: Day): { placed: Placed[]; dayStart: number } {
+function layoutDay(day: Day): { placed: Placed[]; dayStart: number; maxLanes: number } {
   const dayStart = Date.parse(torontoLocalInputToIso(`${day.dayKey}T00:00`) ?? "");
   const items = day.items
     .map((event) => {
@@ -287,7 +320,13 @@ function layoutDay(day: Day): { placed: Placed[]; dayStart: number } {
   let laneEnds: number[] = [];
   let clusterEnd = -Infinity;
   const flush = () => {
-    for (const p of cluster) placed.push({ ...p, lanes: laneEnds.length });
+    for (const p of cluster) {
+      const blocking = cluster.filter(
+        (o) => o.lane > p.lane && o.top < p.end && o.end > p.top,
+      );
+      const until = Math.min(laneEnds.length, ...blocking.map((o) => o.lane));
+      placed.push({ ...p, lanes: laneEnds.length, span: until - p.lane });
+    }
     cluster = [];
     laneEnds = [];
   };
@@ -302,10 +341,10 @@ function layoutDay(day: Day): { placed: Placed[]; dayStart: number } {
       laneEnds.push(it.end);
     } else laneEnds[lane] = it.end;
     clusterEnd = Math.max(clusterEnd, it.end);
-    cluster.push({ event: it.event, top: it.start, height: it.end - it.start, lane, lanes: 0, end: it.end });
+    cluster.push({ event: it.event, top: it.start, height: it.end - it.start, lane, lanes: 0, span: 1, end: it.end });
   }
   flush();
-  return { placed, dayStart };
+  return { placed, dayStart, maxLanes: Math.max(1, ...placed.map((p) => p.lanes)) };
 }
 
 function WeekGrid({
@@ -313,12 +352,14 @@ function WeekGrid({
   categories,
   now,
   todayKey,
+  counts,
   onOpen,
 }: {
   days: Day[];
   categories: EventCategory[];
   now: number;
   todayKey: string;
+  counts: Record<string, number>;
   onOpen: (id: string) => void;
 }) {
   const columns = useMemo(() => days.map((d) => ({ day: d, ...layoutDay(d) })), [days]);
@@ -330,22 +371,28 @@ function WeekGrid({
   );
   const hours: number[] = [];
   for (let m = gridStart; m < gridEnd; m += 60) hours.push(m);
-  const height = (gridEnd - gridStart) * PX_PER_MIN;
+  const height = (gridEnd - gridStart) * PX_PER_MIN + GRID_PAD;
+  const y = (min: number) => (min - gridStart) * PX_PER_MIN + GRID_PAD;
+  // Busy days get more width so side-by-side events stay readable.
+  const columnRem = (maxLanes: number) => Math.max(11, maxLanes * LANE_MIN_REM);
+  const template = columns
+    .map((c) => `minmax(${columnRem(c.maxLanes)}rem, ${Math.max(3, c.maxLanes)}fr)`)
+    .join(" ");
 
   return (
-    <div className="card max-h-[78vh] overflow-auto">
-      <div className="grid min-w-max" style={{ gridTemplateColumns: `3.5rem repeat(${days.length}, minmax(11rem, 1fr))` }}>
+    <div className="card max-h-[85vh] overflow-auto">
+      <div className="grid min-w-max" style={{ gridTemplateColumns: `3.5rem ${template}` }}>
         {/* Header row */}
         <div className="sticky left-0 top-0 z-30 border-b border-line bg-panel" />
         {columns.map(({ day }, i) => (
           <div
             key={day.dayKey}
-            className={`sticky top-0 z-20 border-b border-l border-line bg-panel px-2 py-2 text-center ${
+            className={`sticky top-0 z-20 border-b border-l border-line bg-panel px-3 py-2 ${
               day.dayKey === todayKey ? "text-accent" : ""
             }`}
           >
-            <div className="text-[11px] font-bold uppercase tracking-widest text-muted">Day {i + 1}</div>
-            <div className="text-sm font-bold">{shortDay(day.items[0].starts_at)}</div>
+            <span className="font-display text-lg font-semibold text-accent">Day {i + 1}</span>
+            <span className="ml-2 text-sm text-muted">{shortDay(day.items[0].starts_at)}</span>
           </div>
         ))}
 
@@ -354,8 +401,8 @@ function WeekGrid({
           {hours.map((m) => (
             <div
               key={m}
-              className="absolute right-1 -translate-y-2 text-[10px] text-muted"
-              style={{ top: (m - gridStart) * PX_PER_MIN }}
+              className="absolute right-1 -translate-y-2 text-xs text-muted"
+              style={{ top: y(m) }}
             >
               {hourLabel(m)}
             </div>
@@ -363,7 +410,7 @@ function WeekGrid({
         </div>
 
         {/* Day columns */}
-        {columns.map(({ day, placed, dayStart }) => {
+        {columns.map(({ day, placed, dayStart, maxLanes }) => {
           const nowMin = (now - dayStart) / 60000;
           const showNow = nowMin >= gridStart && nowMin <= gridEnd;
           return (
@@ -372,41 +419,69 @@ function WeekGrid({
                 <div
                   key={m}
                   className={`absolute inset-x-0 border-t ${m % 1440 === 0 ? "border-rust/50" : "border-line/60"}`}
-                  style={{ top: (m - gridStart) * PX_PER_MIN }}
+                  style={{ top: y(m) }}
                 />
               ))}
               {showNow && (
                 <div
-                  className="absolute inset-x-0 z-10 h-0.5 bg-accent shadow-[0_0_8px_var(--color-accent)]"
-                  style={{ top: (nowMin - gridStart) * PX_PER_MIN }}
+                  className="absolute inset-x-0 z-10 h-0.5 bg-accent"
+                  style={{ top: y(nowMin) }}
                   aria-label="Now"
                 />
               )}
               {placed.map((p) => {
-                const color = categoryColor(p.event, categories);
+                const cat = mainCategory(p.event, categories);
                 const past = Date.parse(p.event.ends_at) <= now;
-                const icons = eventTagIcons(p.event.setting, p.event.alcohol);
+                const { name } = splitEventTitle(p.event.title);
+                const px = p.height * PX_PER_MIN - 2;
+                // Show only the details that fit this block's size.
+                const widthRem = (columnRem(maxLanes) * p.span) / p.lanes;
+                const narrow = widthRem < 5.5;
+                const showTime = px >= 50 && !(narrow && px < 100 && name.length > 18);
+                const showPlace = px >= (narrow ? 120 : 75);
+                const showText = (widthRem >= 9 && px >= 130) || (widthRem >= 5.5 && px >= 220);
+                const showFooter = px >= (narrow ? 190 : 150);
+                const going = counts[p.event.id] ?? 0;
                 return (
                   <button
                     key={p.event.id}
                     type="button"
                     onClick={() => onOpen(p.event.id)}
-                    title={`${p.event.title} · ${formatTimeRange(p.event.starts_at, p.event.ends_at)}`}
-                    className={`absolute overflow-hidden rounded-md border px-1.5 py-1 text-left text-[11px] leading-tight hover:z-20 hover:brightness-125 ${past ? "opacity-55" : ""}`}
+                    title={`${p.event.title}, ${formatTimeRange(p.event.starts_at, p.event.ends_at)}`}
+                    className={`absolute flex flex-col items-start overflow-hidden rounded-lg px-1.5 py-1 text-left text-[13px] leading-snug hover:brightness-125 ${past ? "opacity-55" : ""}`}
                     style={{
-                      top: (p.top - gridStart) * PX_PER_MIN + 1,
-                      height: p.height * PX_PER_MIN - 2,
+                      top: y(p.top) + 1,
+                      height: px,
                       left: `calc(${(p.lane / p.lanes) * 100}% + 2px)`,
-                      width: `calc(${100 / p.lanes}% - 4px)`,
-                      background: `color-mix(in srgb, ${color} 22%, var(--color-panel))`,
-                      borderColor: `color-mix(in srgb, ${color} 60%, transparent)`,
+                      width: `calc(${(p.span / p.lanes) * 100}% - 4px)`,
+                      background: `color-mix(in srgb, ${cat.color} 24%, var(--color-panel-2))`,
                     }}
                   >
-                    <div className="font-semibold text-text">{p.event.title}</div>
-                    <div className="text-muted">
-                      {formatTime(p.event.starts_at)}
-                      {icons && ` ${icons}`}
-                    </div>
+                    <span className="w-full shrink-0 font-condensed text-[15px] font-semibold leading-tight [overflow-wrap:anywhere]">
+                      {name}
+                    </span>
+                    {showTime && (
+                      <span className="shrink-0" style={{ color: `color-mix(in srgb, ${cat.color} 65%, white)` }}>
+                        {compactRange(p.event.starts_at, p.event.ends_at)}
+                      </span>
+                    )}
+                    {showPlace && p.event.location && (
+                      <span className="line-clamp-4 w-full shrink-0 text-text/80">{p.event.location}</span>
+                    )}
+                    {showText && p.event.short_description && (
+                      <span className={`mt-1 w-full text-text/70 ${px < 200 ? "line-clamp-2" : "line-clamp-4"}`}>{p.event.short_description}</span>
+                    )}
+                    {showFooter && (
+                      <span className={`mt-auto w-full shrink-0 pt-1 text-text/70 ${narrow ? "text-[11px]" : "text-xs"}`}>
+                        {[
+                          cat.name,
+                          p.event.alcohol === "drinking" && "Alcohol",
+                          going > 0 && `${going} going`,
+                        ]
+                          .filter(Boolean)
+                          .join(" · ")}
+                      </span>
+                    )}
                   </button>
                 );
               })}

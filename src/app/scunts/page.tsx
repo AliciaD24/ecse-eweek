@@ -17,7 +17,7 @@ export default async function ScuntsPage() {
   return (
     <div className="space-y-4">
       <div>
-        <h1 className="text-2xl font-black">Scunts</h1>
+        <h1 className="text-2xl font-bold">Scunts</h1>
         <p className="text-sm text-muted">
           Pick a prompt, snap the proof, submit. Multiple submissions per prompt are welcome.
         </p>

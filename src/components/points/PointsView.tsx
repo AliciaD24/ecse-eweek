@@ -90,8 +90,8 @@ export function PointsView({
   return (
     <div className="space-y-5">
       <section className="card p-6 text-center">
-        <div className="text-xs font-bold uppercase tracking-widest text-muted">ECSE total</div>
-        <div className="text-6xl font-black tabular-nums text-accent">{total.toLocaleString()}</div>
+        <div className="text-sm font-semibold text-muted">ECSE total</div>
+        <div className="text-6xl font-bold tabular-nums text-accent">{total.toLocaleString()}</div>
         <div className="mt-1 text-xs text-muted">
           <span className="mr-1 inline-block h-2 w-2 animate-pulse rounded-full bg-good" aria-hidden />
           Live · updates every 15s

@@ -23,14 +23,13 @@ import { torontoLocalInputToIso, formatDateTime } from "../src/lib/time.ts";
 // Config
 // ---------------------------------------------------------------------------
 const NEW_CATEGORIES: Record<string, string> = {
-  "Day Events": "#facc15",
+  "Day Events": "#22c55e",
   "Night Events": "#a78bfa",
   Sports: "#2dd4bf",
   "Logic/Games": "#60a5fa",
   Rookie: "#f472b6",
   "Design Comp": "#d97706",
   Ongoing: "#4ade80",
-  DTCI: "#f87171",
 };
 
 const SPORT_TYPES = new Set([
@@ -265,7 +264,6 @@ function categorize(r: CsvRow, startHour: number, ongoing: boolean): string[] {
   ) {
     cats.add("Design Comp");
   }
-  if (yes(r.dtci)) cats.add("DTCI");
   return [...cats];
 }
 
@@ -301,7 +299,7 @@ function mapRow(r: CsvRow): EventInsert {
     r.participants && `Participants: ${r.participants}`,
     r.points_system && `Points: ${r.points_system}`,
     `Double-sub: ${yes(r.double_sub) ? "Yes" : "No"}`,
-    yes(r.dtci) && "Damn Thing Check-In (DTCI) event",
+    yes(r.damn_thing_check_in) && "Damn Thing Check-In event",
   ].filter(Boolean);
 
   const access = [
@@ -309,7 +307,7 @@ function mapRow(r: CsvRow): EventInsert {
     r.alcohol_level &&
       r.alcohol_level !== "N/A" &&
       `Alcohol: ${r.alcohol_level}`,
-    yes(r.dtci) && "Damn Thing check-in is only open during the first hour.",
+    yes(r.damn_thing_check_in) && "Damn Thing check-in is only open during the first hour.",
   ].filter(Boolean);
 
   return {

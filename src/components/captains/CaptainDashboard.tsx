@@ -36,7 +36,7 @@ export function CaptainDashboard({ data, loadError }: { data: CaptainData; loadE
   return (
     <div className="space-y-4">
       <div className="flex items-center justify-between gap-3">
-        <h1 className="text-2xl font-black">Captains Workspace</h1>
+        <h1 className="text-2xl font-bold">Captains Workspace</h1>
         <button type="button" className="btn text-xs" onClick={logout}>
           Log out
         </button>

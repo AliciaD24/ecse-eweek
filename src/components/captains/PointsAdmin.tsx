@@ -156,7 +156,7 @@ export function PointsAdmin({
       </section>
 
       {/* Award form */}
-      <form ref={formRef} onSubmit={save} className="card rust-edge h-fit space-y-3 p-4 lg:sticky lg:top-20">
+      <form ref={formRef} onSubmit={save} className="card h-fit space-y-3 p-4 lg:sticky lg:top-20">
         <h2 className="font-bold">
           {draft.id ? "Edit entry" : mode === "event" && draft.event_id ? "Award event points" : "Manual / bonus points"}
         </h2>

@@ -223,7 +223,7 @@ export function ScheduleAdmin({
               </div>
             )}
             <fieldset className="space-y-2 rounded-lg border border-line p-3">
-              <legend className="px-1 text-xs font-bold uppercase tracking-wide text-muted">
+              <legend className="px-1 text-sm font-semibold text-muted">
                 Accessibility &amp; Environment
               </legend>
               <Segmented
