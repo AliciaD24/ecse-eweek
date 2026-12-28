@@ -80,13 +80,13 @@ export function ScheduleView({
   events,
   categories,
   counts,
-  scuntsClosesAt,
+  scuntsClosesAt = null,
   serverNow,
 }: {
   events: EventWithCaptains[];
   categories: EventCategory[];
   counts: Record<string, number>;
-  scuntsClosesAt: string | null;
+  scuntsClosesAt?: string | null;
   serverNow: number;
 }) {
   const now = useNow(serverNow);
@@ -96,7 +96,8 @@ export function ScheduleView({
   const [filter, setFilter] = useState<string | null>(null);
   const [dayFilter, setDayFilter] = useState<string | null>(null);
   const [openId, setOpenId] = useState<string | null>(null);
-  const [localCounts, setLocalCounts] = useState(counts);
+  const [newCounts, setNewCounts] = useState<Record<string, number>>({});
+  const localCounts = { ...counts, ...newCounts };
 
   const { ongoing, days } = useMemo(() => {
     const visible = events.filter((e) => !filter || e.categories.includes(filter));
@@ -288,7 +289,7 @@ export function ScheduleView({
         count={open ? (localCounts[open.id] ?? 0) : 0}
         now={now}
         onClose={() => setOpenId(null)}
-        onCount={(id, c) => setLocalCounts((prev) => ({ ...prev, [id]: c }))}
+        onCount={(id, c) => setNewCounts((prev) => ({ ...prev, [id]: c }))}
       />
     </div>
   );

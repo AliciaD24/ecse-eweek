@@ -19,19 +19,3 @@ export async function captainApi<T = unknown>(
   if (!res.ok) throw new Error(data.error ?? `Request failed (${res.status}).`);
   return data;
 }
-
-export function downloadText(fileName: string, text: string, type = "text/plain") {
-  const blob = new Blob([text], { type });
-  const a = document.createElement("a");
-  a.href = URL.createObjectURL(blob);
-  a.download = fileName;
-  a.click();
-  setTimeout(() => URL.revokeObjectURL(a.href), 2000);
-}
-
-export function csvEscape(v: unknown): string {
-  const s = String(v ?? "");
-  // Neutralise spreadsheet formula injection.
-  const safe = /^[=+\-@\t\r]/.test(s) ? `'${s}` : s;
-  return /[",\n\r]/.test(safe) ? `"${safe.replace(/"/g, '""')}"` : safe;
-}

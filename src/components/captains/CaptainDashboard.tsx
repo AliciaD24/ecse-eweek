@@ -6,14 +6,12 @@ import { DeliverablesAdmin } from "@/components/captains/DeliverablesAdmin";
 import { GalleryAdmin } from "@/components/captains/GalleryAdmin";
 import { PointsAdmin } from "@/components/captains/PointsAdmin";
 import { PromptsAdmin } from "@/components/captains/PromptsAdmin";
-import { Rosters } from "@/components/captains/Rosters";
 import { ScheduleAdmin } from "@/components/captains/ScheduleAdmin";
 import { ScuntsQueue } from "@/components/captains/ScuntsQueue";
 import type { CaptainData } from "@/components/captains/types";
 
 const TABS = [
   { id: "queue", label: "Scunts Queue" },
-  { id: "rosters", label: "Event Rosters" },
   { id: "schedule", label: "Schedule & Captains" },
   { id: "deliverables", label: "Deliverables & Deadline" },
   { id: "prompts", label: "Scunt Prompts" },
@@ -58,7 +56,6 @@ export function CaptainDashboard({ data, loadError }: { data: CaptainData; loadE
       </div>
 
       {tab === "queue" && <ScuntsQueue prompts={data.prompts} />}
-      {tab === "rosters" && <Rosters events={data.events} counts={data.counts} />}
       {tab === "schedule" && (
         <ScheduleAdmin
           events={data.events}
