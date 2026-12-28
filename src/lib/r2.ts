@@ -4,6 +4,7 @@ import {
   HeadObjectCommand,
   DeleteObjectCommand,
   GetObjectCommand,
+  ListObjectsV2Command,
   S3Client,
 } from "@aws-sdk/client-s3";
 import { getSignedUrl } from "@aws-sdk/s3-request-presigner";
@@ -108,6 +109,25 @@ export async function headR2Object(
 export async function deleteR2Object(key: string): Promise<void> {
   const { client, bucket } = getR2Client();
   await client.send(new DeleteObjectCommand({ Bucket: bucket, Key: key }));
+}
+
+/** Total size of everything in the bucket, including files never attached to a post. */
+export async function getR2Usage(): Promise<{ bytes: number; videos: number; photos: number }> {
+  const { client, bucket } = getR2Client();
+  const usage = { bytes: 0, videos: 0, photos: 0 };
+  let token: string | undefined;
+  do {
+    const page = await client.send(
+      new ListObjectsV2Command({ Bucket: bucket, ContinuationToken: token }),
+    );
+    for (const obj of page.Contents ?? []) {
+      usage.bytes += obj.Size ?? 0;
+      if (/\.(mp4|mov)$/.test(obj.Key ?? "")) usage.videos += 1;
+      else usage.photos += 1;
+    }
+    token = page.IsTruncated ? page.NextContinuationToken : undefined;
+  } while (token);
+  return usage;
 }
 
 /** True when `key` looks like an object key this app issued under `folder`. */

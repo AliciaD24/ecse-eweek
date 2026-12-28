@@ -28,7 +28,7 @@ export async function compressImage(file: File, onProgress?: ProgressFn): Promis
   }
 }
 
-/** Videos → 720p H.264 MP4 (AAC audio) via mediabunny + WebCodecs. */
+/** Videos → up to 1080p H.264 MP4 (AAC audio) via mediabunny + WebCodecs. */
 export async function compressVideo(file: File, onProgress?: ProgressFn): Promise<File> {
   const mb = await import("mediabunny");
   onProgress?.("Preparing video", null);
@@ -49,12 +49,12 @@ export async function compressVideo(file: File, onProgress?: ProgressFn): Promis
       const shortSide = Math.min(w, h);
       const opts: import("mediabunny").ConversionVideoOptions = {
         codec: "avc",
-        bitrate: 1_400_000,
+        bitrate: shortSide > 720 ? 3_000_000 : 1_400_000,
         frameRate: 30,
         forceTranscode: true,
       };
-      if (shortSide > 720) {
-        const scale = 720 / shortSide;
+      if (shortSide > 1080) {
+        const scale = 1080 / shortSide;
         const even = (n: number) => Math.max(2, Math.round((n * scale) / 2) * 2);
         opts.width = even(w);
         opts.height = even(h);

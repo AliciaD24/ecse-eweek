@@ -126,7 +126,7 @@ export function SubmitScuntForm({
           longer videos, paste a Google Drive or YouTube link below.
         </p>
         <p className="mt-1 text-xs text-muted">
-          Photos are shrunk to 1600px JPEG, videos to 720p MP4 on your phone before upload.
+          Photos are shrunk to 1600px JPEG, videos to 1080p MP4 or smaller on your phone before upload.
         </p>
       </div>
       <div>
