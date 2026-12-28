@@ -17,7 +17,7 @@ export function CaptainList({ captains, compact = false }: { captains: Captain[]
             onClick={(e) => e.stopPropagation()}
             className="chip hover:border-accent hover:text-accent"
           >
-            💬 {c.name}
+            {c.name}
           </a>
         ))}
       </div>
@@ -37,7 +37,7 @@ export function CaptainList({ captains, compact = false }: { captains: Captain[]
             rel="noopener noreferrer"
             className="btn text-xs"
           >
-            💬 Message
+            Message
           </a>
         </li>
       ))}

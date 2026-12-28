@@ -5,6 +5,7 @@ import { EventSignupPanel } from "@/components/EventSignupPanel";
 import { EventTags } from "@/components/EventTags";
 import { Modal } from "@/components/Modal";
 import { formatDayHeading, formatTimeRange } from "@/lib/time";
+import { splitEventTitle } from "@/lib/event-title";
 import type { EventCategory, EventWithCaptains } from "@/lib/types";
 
 export function CategoryChips({
@@ -45,20 +46,23 @@ export function EventModal({
   onCount?: (eventId: string, count: number) => void;
 }) {
   return (
-    <Modal open={Boolean(event)} onClose={onClose} title={event?.title ?? ""} wide>
+    <Modal open={Boolean(event)} onClose={onClose} title={event ? splitEventTitle(event.title).name : ""} wide>
       {event && (
         <div className="space-y-4">
           <div className="space-y-1 text-sm">
+            {splitEventTitle(event.title).themed && (
+              <div className="text-base text-rust-soft">{splitEventTitle(event.title).themed}</div>
+            )}
             <div className="font-semibold text-accent">
               {formatDayHeading(event.starts_at)} · {formatTimeRange(event.starts_at, event.ends_at)}
             </div>
-            {event.location && <div className="text-muted">📍 {event.location}</div>}
+            {event.location && <div className="text-muted">{event.location}</div>}
             <CategoryChips names={event.categories} categories={categories} />
             <EventTags setting={event.setting} alcohol={event.alcohol} />
           </div>
           {event.alcohol === "drinking" && (
             <div className="rounded-lg border border-rust/50 bg-rust/10 px-3 py-2 text-sm font-semibold text-rust-soft">
-              🍺 Alcohol will be present at this event.
+              Alcohol will be present at this event.
             </div>
           )}
           {event.short_description && <p className="font-medium">{event.short_description}</p>}
@@ -67,7 +71,7 @@ export function EventModal({
           )}
           {event.access_info && (
             <div className="rounded-lg border border-line p-3 text-sm">
-              <div className="mb-1 text-xs font-bold uppercase tracking-wide text-muted">
+              <div className="mb-1 text-sm font-semibold text-muted">
                 Accessibility & what to bring
               </div>
               <p className="whitespace-pre-line">{event.access_info}</p>

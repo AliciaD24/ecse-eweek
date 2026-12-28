@@ -31,7 +31,7 @@ export function CaptainLogin() {
   return (
     <form onSubmit={submit} className="card mx-auto mt-10 max-w-sm space-y-4 p-6">
       <div>
-        <h1 className="text-xl font-black">Captains Workspace</h1>
+        <h1 className="text-xl font-bold">Captains Workspace</h1>
         <p className="text-sm text-muted">Enter the shared captain PIN.</p>
       </div>
       <div>

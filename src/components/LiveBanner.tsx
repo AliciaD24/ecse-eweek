@@ -3,6 +3,7 @@
 import { useMemo, useState } from "react";
 import { CaptainList } from "@/components/CaptainList";
 import { EventModal } from "@/components/EventModal";
+import { splitEventTitle } from "@/lib/event-title";
 import { computeLiveStatus, formatCountdown, formatDateTime, formatTime } from "@/lib/time";
 import { useNow } from "@/lib/use-now";
 import type { EventCategory, EventWithCaptains } from "@/lib/types";
@@ -33,7 +34,7 @@ export function LiveBanner({
   if (!pinned.length) {
     return (
       <section className="card p-5">
-        <div className="text-xs font-bold uppercase tracking-widest text-muted">Live</div>
+        <div className="text-sm font-semibold text-muted">Live</div>
         <p className="mt-1 text-lg font-semibold">No upcoming events right now.</p>
         <p className="text-sm text-muted">Check the schedule for everything that happened this week.</p>
       </section>
@@ -47,10 +48,8 @@ export function LiveBanner({
           key={`${label}-${event.id}`}
           className={`card relative overflow-hidden p-5 ${live ? "border-accent/60" : ""}`}
         >
-          {live && <div className="absolute inset-x-0 top-0 h-1 animate-pulse bg-accent" />}
-          <div className="flex flex-wrap items-center gap-2 text-xs font-bold uppercase tracking-widest">
+          <div className="flex flex-wrap items-center gap-2 text-sm font-semibold">
             <span className={live ? "text-accent" : "text-info"}>
-              {live ? "● " : ""}
               {label}
             </span>
             <span className="text-muted">
@@ -59,8 +58,11 @@ export function LiveBanner({
                 : `${formatDateTime(event.starts_at)} · in ${formatCountdown(Date.parse(event.starts_at) - now)}`}
             </span>
           </div>
-          <h2 className="mt-1 text-2xl font-black leading-tight">{event.title}</h2>
-          {event.location && <p className="mt-1 text-sm text-muted">📍 {event.location}</p>}
+          <h2 className="mt-1 text-2xl font-bold leading-tight">{splitEventTitle(event.title).name}</h2>
+          {splitEventTitle(event.title).themed && (
+            <p className="text-rust-soft">{splitEventTitle(event.title).themed}</p>
+          )}
+          {event.location && <p className="mt-1 text-sm text-muted">{event.location}</p>}
           {event.short_description && <p className="mt-2 text-sm">{event.short_description}</p>}
           <div className="mt-3">
             <CaptainList captains={event.captains} compact />

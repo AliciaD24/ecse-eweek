@@ -19,12 +19,12 @@ export function DeadlineBar({ closesAt, now }: { closesAt: string | null; now: n
   return (
     <div className={`card p-4 ${urgent ? "border-warn/60" : ""}`}>
       <div className="flex flex-wrap items-baseline justify-between gap-2">
-        <span className="text-xs font-bold uppercase tracking-widest text-muted">
+        <span className="text-sm font-semibold text-muted">
           {closed ? "Scunts closed" : "Scunts close in"}
         </span>
         <span className="text-xs text-muted">{formatDateTime(closesAt)}</span>
       </div>
-      <div className={`text-2xl font-black tabular-nums ${closed ? "text-bad" : urgent ? "text-warn" : "text-accent"}`}>
+      <div className={`text-2xl font-bold tabular-nums ${closed ? "text-bad" : urgent ? "text-warn" : "text-accent"}`}>
         {closed ? "Closed" : formatCountdown(left)}
       </div>
       <div className="mt-2 h-2 overflow-hidden rounded-full bg-panel-2">

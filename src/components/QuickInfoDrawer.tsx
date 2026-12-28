@@ -24,9 +24,8 @@ export function QuickInfoDrawer() {
         onClick={() => setOpen(true)}
         className="card flex flex-col items-start gap-1 p-4 text-left hover:border-accent"
       >
-        <span className="text-2xl" aria-hidden>ℹ︎</span>
-        <span className="font-bold">Quick Info</span>
-        <span className="text-xs text-muted">Buildings, equity contacts, rules</span>
+        <span className="font-display text-lg font-semibold">Quick Info</span>
+        <span className="text-sm text-muted">Buildings, equity contacts, rules</span>
       </button>
 
       <div
@@ -49,7 +48,7 @@ export function QuickInfoDrawer() {
           </button>
         </div>
 
-        <h3 className="mb-2 text-xs font-bold uppercase tracking-widest text-accent">Campus buildings</h3>
+        <h3 className="mb-2 text-sm font-semibold text-accent">Campus buildings</h3>
         <ul className="mb-5 space-y-2 text-sm">
           {CAMPUS_SPOTS.map((s) => (
             <li key={s.code}>
@@ -60,7 +59,7 @@ export function QuickInfoDrawer() {
           ))}
         </ul>
 
-        <h3 className="mb-2 text-xs font-bold uppercase tracking-widest text-accent">Equity captains</h3>
+        <h3 className="mb-2 text-sm font-semibold text-accent">Equity captains</h3>
         <ul className="mb-5 space-y-2 text-sm">
           {EQUITY_CONTACTS.map((c, i) => (
             <li key={i}>
@@ -78,7 +77,7 @@ export function QuickInfoDrawer() {
           ))}
         </ul>
 
-        <h3 className="mb-2 text-xs font-bold uppercase tracking-widest text-accent">E-Week rules</h3>
+        <h3 className="mb-2 text-sm font-semibold text-accent">E-Week rules</h3>
         <ol className="list-decimal space-y-1.5 pl-5 text-sm">
           {EWEEK_RULES.map((r) => (
             <li key={r}>{r}</li>

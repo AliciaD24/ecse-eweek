@@ -12,7 +12,7 @@ export default async function GalleryPage() {
   return (
     <div className="space-y-4">
       <div>
-        <h1 className="text-2xl font-black">Photo Dump</h1>
+        <h1 className="text-2xl font-bold">Photo Dump</h1>
         <p className="text-sm text-muted">Every pic & clip from the week. Tap to view or download.</p>
       </div>
       {error && <Notice tone="error">{error}</Notice>}

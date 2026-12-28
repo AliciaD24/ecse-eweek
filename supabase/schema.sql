@@ -265,22 +265,27 @@ grant select (id, task_id, submitter_name, caption, media, external_url,
 insert into app_settings (id) values ('global') on conflict (id) do nothing;
 
 insert into event_categories (name, color) values
-  ('Day Events', '#facc15'),
+  ('Day Events', '#22c55e'),
   ('Night Events', '#a78bfa'),
   ('Sports', '#2dd4bf'),
   ('Logic/Games', '#60a5fa'),
   ('Rookie', '#f472b6'),
   ('Design Comp', '#d97706'),
-  ('Ongoing', '#4ade80'),
-  ('DTCI', '#f87171'),
-  ('Social', '#fb923c'),
-  ('Scunts', '#86efac')
+  ('Ongoing', '#4ade80')
 on conflict (name) do nothing;
 
--- Migration: the Administration category is retired.
-delete from event_categories where name = 'Administration';
-update events set categories = array_remove(categories, 'Administration')
-  where 'Administration' = any(categories);
+-- Migration: retired categories.
+delete from event_categories
+  where name in ('Administration', 'DTCI', 'Scunts', 'Social', 'Competition');
+update events
+  set categories = array(
+    select c from unnest(categories) with ordinality as t(c, n)
+    where c not in ('Administration', 'DTCI', 'Scunts', 'Social', 'Competition')
+    order by n
+  )
+  where categories && array['Administration', 'DTCI', 'Scunts', 'Social', 'Competition'];
+update event_categories set color = '#22c55e'
+  where name = 'Day Events' and color = '#facc15';
 
 insert into scunt_sections (key, label, prefix, sort_order) values
   ('general', 'General', 'G', 0),

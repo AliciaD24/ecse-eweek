@@ -12,7 +12,7 @@ export default async function PointsPage() {
   return (
     <div className="space-y-4">
       <div>
-        <h1 className="text-2xl font-black">ECSE Points</h1>
+        <h1 className="text-2xl font-bold">ECSE Points</h1>
         <p className="text-sm text-muted">Live standing for ECSE across E-Week.</p>
       </div>
       {error && <Notice tone="error">{error}</Notice>}
