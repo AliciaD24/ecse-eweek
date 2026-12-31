@@ -5,7 +5,7 @@ import { useParticipantProfile } from "@/lib/participant";
 
 /**
  * One-field RSVP (name only). The response contains nothing but the public
- * RSVP count; names are never sent to the public site.
+ * RSVP count; the roster itself is only visible in /captains.
  */
 export function EventSignupPanel({
   eventId,
@@ -89,7 +89,7 @@ export function EventSignupPanel({
               {state === "sending" ? "…" : state === "done" ? "✓ In" : "I'm in"}
             </button>
           </div>
-          <p className="text-xs text-muted">Your name is not shown publicly.</p>
+          <p className="text-xs text-muted">Only captains see the list of names.</p>
           {/* Honeypot: hidden from humans */}
           <input
             type="text"
