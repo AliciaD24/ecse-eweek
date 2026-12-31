@@ -8,7 +8,8 @@ import type { EventRow, ScoreEntry } from "@/lib/types";
 type Draft = {
   id: string | null;
   source_label: string;
-  points: number;
+  /** Empty while the box is blank, so a typed value never gets a leading 0. */
+  points: number | "";
   event_id: string;
   note: string;
   awarded_at: string;
@@ -25,7 +26,7 @@ const dayLabel = (iso: string) =>
 const blank = (): Draft => ({
   id: null,
   source_label: "",
-  points: 0,
+  points: "",
   event_id: "",
   note: "",
   awarded_at: isoToTorontoLocalInput(new Date().toISOString()),
@@ -203,8 +204,9 @@ export function PointsAdmin({
               ref={pointsRef}
               type="number"
               required
+              placeholder="0"
               value={draft.points}
-              onChange={(e) => setDraft({ ...draft, points: Number(e.target.value) })}
+              onChange={(e) => setDraft({ ...draft, points: e.target.value === "" ? "" : Number(e.target.value) })}
             />
           </div>
           <div>
